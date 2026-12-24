@@ -25,8 +25,8 @@
 ![Chencang Raid 3D Tactical Campaign Replay](./docs/screenshots/02_chencang_campaign_3d.jpg)
 <p align="center"><sub><i>Chencang Raid (206 BCE)</i> — Mapterhorn COP30 3D Qinling relief · A* ancient-road snapping · frontline breach & city capture</sub></p>
 
-![Blue-Green Landscape 3D Tang Dynasty Map](./docs/screenshots/01_qinglv_tang_769.jpg)
-<p align="center"><sub><i>Tang Dynasty (769 CE)</i> — Blue-green mineral landscape (zero modern buildings) · pre-modern rivers · strategic passes & prefectures</sub></p>
+![Blue-Green Landscape 3D Tang Dynasty Map](./docs/screenshots/01_qinglv_tang_763.jpg)
+<p align="center"><sub><i>Tang Dynasty (763 CE)</i> — Blue-green mineral landscape (zero modern buildings) · pre-modern rivers · strategic passes & prefectures</sub></p>
 
 ---
 

@@ -25,8 +25,8 @@
 ![前206年暗度陈仓 3D 战史推演](./docs/screenshots/02_chencang_campaign_3d.jpg)
 <p align="center"><sub>前 206 年「暗度陈仓」：Mapterhorn 30m 3D 秦岭地貌 · 行军自动贴合陈仓故道 · 秦岭防线破防与城池易主</sub></p>
 
-![青绿山水 3D 历代全景](./docs/screenshots/01_qinglv_tang_769.jpg)
-<p align="center"><sub>公元 769 年盛中唐全景：青绿山水无建筑地貌 · 1820 古水系 · 战略雄关与历代郡县</sub></p>
+![青绿山水 3D 历代全景](./docs/screenshots/01_qinglv_tang_763.jpg)
+<p align="center"><sub>公元 763 年中唐全景：青绿山水无建筑地貌 · 1820 古水系 · 战略雄关与历代郡县</sub></p>
 
 ---
 
