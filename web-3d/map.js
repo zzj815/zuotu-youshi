@@ -15,6 +15,11 @@ const CHGIS_LAKES_URL = '../data/hydro/chgis_lakes_1820.geojson';
 const MING_ROUTES_URL = '../data/roads/ming_courier_routes.geojson';
 const MOUNTAIN_ROADS_URL = '../data/roads/strategic_mountain_roads.geojson';
 const TAN_ATLAS_INDEX_URL = '../data/tan-atlas/tan_atlas_index.json';
+const DEMO_CAMPAIGNS = {
+  chencang: '../examples/01_andu_chencang.json',
+  anshi: '../examples/02_anshi_counterattack.json',
+  guandu: '../examples/03_guandu_battle.json'
+};
 // 主 DEM 源：Mapterhorn（Copernicus 30m 512px 无损 WebP Terrarium，秦岭/巴蜀深谷锐度显著优于 SRTM）
 const MAPTERHORN_DEM_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
 // 备用 DEM 源（AWS SRTM Terrarium，留作离线/故障切换备用）
@@ -3329,43 +3334,94 @@ function initMap() {
 }
 
 // =========================================================================
-// 初始化加载江山时序基础数据
+// 初始化加载历史图层（全链路容错：无江山/CHGIS/谭图/EPUB 时自动切换轻量 3D 体验模式）
 // =========================================================================
-async function bootstrapAtlasData() {
-  showLoading(true, '加载朝代索引、古水系与历代城邑...');
+async function loadDemoCampaign(demoKey) {
+  const url = DEMO_CAMPAIGNS[demoKey];
+  if (!url) return;
   try {
-    const [idxResp, rivResp, lakeResp, corrResp, setResp, chgisResp, lmResp, cRivResp, cLakeResp, mingRtResp, mtnRdResp] = await Promise.all([
-      fetch(`${GEOJSON_BASE}/index.json`),
-      fetch(`${GEOJSON_BASE}/modern/rivers.geojson`),
-      fetch(`${GEOJSON_BASE}/modern/lakes.geojson`),
-      fetch(`${GEOJSON_BASE}/corridors.geojson`),
-      fetch(`${GEOJSON_BASE}/settlements.geojson`),
-      fetch(CHGIS_JSON_URL).catch(() => null),
-      fetch(LANDMARKS_URL).catch(() => null),
-      fetch(CHGIS_RIVERS_URL).catch(() => null),
-      fetch(CHGIS_LAKES_URL).catch(() => null),
-      fetch(MING_ROUTES_URL).catch(() => null),
-      fetch(MOUNTAIN_ROADS_URL).catch(() => null)
-    ]);
-    if (!idxResp.ok) throw new Error('无法读取 jiangshan-map-main/geojson/index.json');
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const parsed = await resp.json();
+    await applyCustomJson(parsed);
+    showToast(`已载入示例战役：${parsed.title || demoKey}`);
+  } catch (err) {
+    showToast(`示例战役加载失败：${err.message}`, 3500);
+  }
+}
 
-    state.indexData = await idxResp.json();
-    state.rawRivers = await rivResp.json();
-    state.rawLakes = await lakeResp.json();
-    state.rawCorridors = await corrResp.json();
-    state.rawSettlements = await setResp.json();
+async function bootstrapAtlasData() {
+  showLoading(true, '加载 3D 山川与历史图层...');
+  try {
+    const safeFetch = (u) => fetch(u).catch(() => null);
+    const [idxResp, rivResp, lakeResp, corrResp, setResp, chgisResp, lmResp, cRivResp, cLakeResp, mingRtResp, mtnRdResp] = await Promise.all([
+      safeFetch(`${GEOJSON_BASE}/index.json`),
+      safeFetch(`${GEOJSON_BASE}/modern/rivers.geojson`),
+      safeFetch(`${GEOJSON_BASE}/modern/lakes.geojson`),
+      safeFetch(`${GEOJSON_BASE}/corridors.geojson`),
+      safeFetch(`${GEOJSON_BASE}/settlements.geojson`),
+      safeFetch(CHGIS_JSON_URL),
+      safeFetch(LANDMARKS_URL),
+      safeFetch(CHGIS_RIVERS_URL),
+      safeFetch(CHGIS_LAKES_URL),
+      safeFetch(MING_ROUTES_URL),
+      safeFetch(MOUNTAIN_ROADS_URL)
+    ]);
+
+    const hasJiangshan = Boolean(idxResp && idxResp.ok);
+    if (hasJiangshan) {
+      state.indexData = await idxResp.json();
+      if (rivResp && rivResp.ok) state.rawRivers = await rivResp.json();
+      if (lakeResp && lakeResp.ok) state.rawLakes = await lakeResp.json();
+      if (corrResp && corrResp.ok) state.rawCorridors = await corrResp.json();
+      if (setResp && setResp.ok) state.rawSettlements = await setResp.json();
+    }
     if (chgisResp && chgisResp.ok) {
       const chgisData = await chgisResp.json();
       state.chgisRows = chgisData.rows || [];
     }
     if (lmResp && lmResp.ok) {
       state.rawLandmarks = await lmResp.json();
+    } else {
+      // 零配置/在线 Demo 兜底：直接用内置精校雄关与古战场词典渲染红金菱形雄关
+      state.rawLandmarks = {
+        type: 'FeatureCollection',
+        features: STRATEGIC_PLACES.map((p) => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
+          properties: {
+            kind: 'pass',
+            name: p.name,
+            aliases: (p.aliases || []).join(' / '),
+            modern: p.modern || '',
+            range: '',
+            note: p.note || '',
+            appear: -403,
+            vanish: 2026,
+            calibrated: true
+          }
+        }))
+      };
     }
+
+    let hasChgisRivers = false;
     if (cRivResp && cRivResp.ok) {
       state.map.getSource('src-chgis-rivers').setData(await cRivResp.json());
+      hasChgisRivers = true;
     }
     if (cLakeResp && cLakeResp.ok) {
       state.map.getSource('src-chgis-lakes').setData(await cLakeResp.json());
+    }
+    if (!hasChgisRivers && state.map) {
+      // 轻量模式无本地 CHGIS 1820 水系时，提前在宏观层级开启 OpenFreeMap 自然江河，保证全国水系清晰可见
+      if (state.map.getLayer('layer-hd-water-fill')) {
+        state.map.setLayerZoomRange('layer-hd-water-fill', 5.0, 24);
+        state.map.setPaintProperty('layer-hd-water-fill', 'fill-opacity', ['interpolate', ['linear'], ['zoom'], 5.0, 0.55, 8.5, 0.88]);
+      }
+      if (state.map.getLayer('layer-hd-waterway')) {
+        state.map.setLayerZoomRange('layer-hd-waterway', 5.2, 24);
+        state.map.setPaintProperty('layer-hd-waterway', 'line-opacity', ['interpolate', ['linear'], ['zoom'], 5.2, 0.6, 8.5, 0.88]);
+      }
     }
     if (mingRtResp && mingRtResp.ok) {
       state.rawMingRoutes = await mingRtResp.json();
@@ -3379,34 +3435,55 @@ async function bootstrapAtlasData() {
     const sel = document.getElementById('dynastySelect');
     sel.innerHTML = '';
     state.allPhases = [];
-    for (const d of state.indexData.dynasties) {
-      const opt = document.createElement('option');
-      opt.value = d.key;
-      opt.textContent = `${d.title}（${formatYear(d.from)} – ${formatYear(d.to)}）`;
-      sel.appendChild(opt);
-      for (const ph of d.phases) {
-        state.allPhases.push({ dynasty: d, phase: ph });
+    if (hasJiangshan && state.indexData && Array.isArray(state.indexData.dynasties)) {
+      for (const d of state.indexData.dynasties) {
+        const opt = document.createElement('option');
+        opt.value = d.key;
+        opt.textContent = `${d.title}（${formatYear(d.from)} – ${formatYear(d.to)}）`;
+        sel.appendChild(opt);
+        for (const ph of d.phases) {
+          state.allPhases.push({ dynasty: d, phase: ph });
+        }
       }
+    } else {
+      const opt = document.createElement('option');
+      opt.value = 'lite';
+      opt.textContent = '轻量 3D 沙盘模式（零配置体验）';
+      sel.appendChild(opt);
     }
 
     const params = new URLSearchParams(window.location.search);
     const yearParam = params.get('year');
     await setHistoricalYear(yearParam !== null && yearParam !== '' ? yearParam : -206);
 
-    const lon = parseFloat(params.get('lon'));
-    const lat = parseFloat(params.get('lat'));
-    if (Number.isFinite(lon) && Number.isFinite(lat)) {
-      state.map.flyTo({
-        center: [lon, lat],
-        zoom: parseFloat(params.get('zoom')) || 7.2,
-        pitch: parseFloat(params.get('pitch')) || 48,
-        padding: getCameraPadding(),
-        duration: 800
-      });
+    if (!hasJiangshan) {
+      document.getElementById('bannerTitle').textContent = '左图右史 · 轻量 3D 沙盘体验模式';
+      document.getElementById('bannerSummary').textContent =
+        '已启用 6 套地貌、20 条军事山道与 Ctrl+V 战史推演；本地运行 python tools-mcp/update_jiangshan.py 可一键解锁 239 期历代疆域。';
+      document.getElementById('dynastyLabel').textContent = '轻量模式';
+      document.getElementById('snapshotTag').textContent = 'lite-demo';
+      document.getElementById('layerStats').textContent = `20 山道 · ${state.rawLandmarks.features.length} 雄关`;
+    }
+
+    const demoParam = params.get('demo');
+    if (demoParam && DEMO_CAMPAIGNS[demoParam]) {
+      await loadDemoCampaign(demoParam);
+    } else {
+      const lon = parseFloat(params.get('lon'));
+      const lat = parseFloat(params.get('lat'));
+      if (Number.isFinite(lon) && Number.isFinite(lat)) {
+        state.map.flyTo({
+          center: [lon, lat],
+          zoom: parseFloat(params.get('zoom')) || 7.2,
+          pitch: parseFloat(params.get('pitch')) || 48,
+          padding: getCameraPadding(),
+          duration: 800
+        });
+      }
     }
   } catch (err) {
     console.error(err);
-    showToast(err.message, 5000);
+    showToast(`部分历史图层未安装，已降级为纯 3D 地形模式`, 4000);
   } finally {
     showLoading(false);
   }
@@ -3585,7 +3662,10 @@ function bindUI() {
     syncTerrain();
   });
 
-  // JSON 标绘与 Ctrl+V + 提示词复制
+  // JSON 标绘与 Ctrl+V + 示例战役载入 + 提示词复制
+  document.querySelectorAll('.demo-chip').forEach((btn) => {
+    btn.addEventListener('click', () => loadDemoCampaign(btn.dataset.demo));
+  });
   document.getElementById('execJsonBtn').addEventListener('click', () => {
     parseAndRunJson(document.getElementById('jsonInput').value);
   });
@@ -3930,7 +4010,13 @@ async function openTanAtlasModal() {
             .join('');
       }
     } catch (err) {
-      showToast(`谭图索引加载失败：${err.message}`, 3500);
+      document.getElementById('tanImg')?.classList.add('hidden');
+      const hint = document.getElementById('tanEmptyHint');
+      if (hint) {
+        hint.textContent = '未检测到本地谭图索引（属可选扩展：将自有图幅放入 tan-atlas/ 后运行 build_tan_atlas_index.py 即可启用）';
+        hint.classList.remove('hidden');
+      }
+      showToast('未检测到本地谭图（可选扩展）', 3200);
       return;
     }
   }

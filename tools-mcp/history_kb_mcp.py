@@ -103,6 +103,11 @@ def tool_search_classics(args):
     if not fts_expr:
         raise ValueError(f"Empty search terms for query: {query}")
 
+    if not os.path.exists(CLASSICS_DB):
+        raise FileNotFoundError(
+            "Local classics index not found (data/classics/classics.sqlite). "
+            "Place your own《史记》《资治通鉴》EPUB files in classics/ and run `python tools-mcp/build_classics.py`."
+        )
     conn = sqlite3.connect(CLASSICS_DB)
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
@@ -183,6 +188,11 @@ def tool_read_classic_passage(args):
     if book not in ("资治通鉴", "史记") or vol_order <= 0:
         raise ValueError("Require valid book ('资治通鉴' or '史记') and vol_order (>0)")
 
+    if not os.path.exists(CLASSICS_DB):
+        raise FileNotFoundError(
+            "Local classics index not found (data/classics/classics.sqlite). "
+            "Place your own《史记》《资治通鉴》EPUB files in classics/ and run `python tools-mcp/build_classics.py`."
+        )
     conn = sqlite3.connect(CLASSICS_DB)
     conn.row_factory = sqlite3.Row
     rows = conn.execute(
