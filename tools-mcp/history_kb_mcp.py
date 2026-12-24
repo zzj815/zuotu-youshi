@@ -16,8 +16,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLASSICS_DB = os.path.join(ROOT, "data", "classics", "classics.sqlite")
 CHGIS_DB = os.path.join(ROOT, "data", "chgis", "chgis.sqlite")
 TAN_ATLAS_INDEX = os.path.join(ROOT, "data", "tan-atlas", "tan_atlas_index.json")
+LANDMARKS_GEOJSON = os.path.join(ROOT, "data", "landmarks", "passes_and_sites.geojson")
+SETTLEMENTS_GEOJSON = os.path.join(ROOT, "jiangshan-map-main", "geojson", "settlements.geojson")
 ZH_HANT_JS = os.path.join(ROOT, "jiangshan-map-main", "js", "zh_hant.js")
 _TAN_CACHE = None
+_LANDMARKS_CACHE = None
+_SETTLEMENTS_CACHE = None
 
 
 def _load_t2s():
@@ -84,6 +88,16 @@ def tool_search_classics(args):
     include_notes = bool(args.get("include_notes", True))
     limit = max(1, min(10, int(args.get("limit") or 5)))
     max_chars = max(300, min(3200, int(args.get("max_chars") or 1600)))
+    year = args.get("year")
+    year_to = args.get("year_to")
+    if year is not None and year != "":
+        year = int(year)
+        year_to = int(year_to) if (year_to is not None and year_to != "") else year
+        if year_to < year:
+            year, year_to = year_to, year
+    else:
+        year = None
+        year_to = None
 
     fts_expr = build_fts_query(query, search_notes=search_notes)
     if not fts_expr:
@@ -92,10 +106,13 @@ def tool_search_classics(args):
     conn = sqlite3.connect(CLASSICS_DB)
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
+    p_cols = {c[1] for c in cur.execute("PRAGMA table_info(passages)")}
+    has_year_cols = "year_from" in p_cols and "year_to" in p_cols
+    yr_select = ", p.year_from, p.year_to" if has_year_cols else ""
 
-    sql = """
+    sql = f"""
         SELECT p.id, p.book, p.vol_order, p.vol_label, p.chapter, p.era, p.para_idx,
-               p.body_orig, p.notes_orig, bm25(passages_fts, 1.0, 2.0, 0.5) AS score
+               p.body_orig, p.notes_orig{yr_select}, bm25(passages_fts, 1.0, 2.0, 0.5) AS score
         FROM passages_fts
         JOIN passages p ON p.id = passages_fts.rowid
         WHERE passages_fts MATCH ?
@@ -104,6 +121,10 @@ def tool_search_classics(args):
     if book in ("资治通鉴", "史记"):
         sql += " AND p.book = ?"
         params.append(book)
+    if year is not None and has_year_cols:
+        # 纪年过滤仅限有明确数值年份的段落（主要为《资治通鉴》294卷全部段落）
+        sql += " AND p.year_from IS NOT NULL AND p.year_from <= ? AND p.year_to >= ?"
+        params.extend([year_to, year])
     sql += " ORDER BY score ASC LIMIT ?"
     params.append(limit)
 
@@ -134,6 +155,9 @@ def tool_search_classics(args):
             "para_idx": r["para_idx"],
             "body": body,
         }
+        if has_year_cols and r["year_from"] is not None:
+            item["year_from"] = r["year_from"]
+            item["year_to"] = r["year_to"]
         if include_notes and notes:
             item["notes"] = notes
         results.append(item)
@@ -141,6 +165,7 @@ def tool_search_classics(args):
     return {
         "query": query,
         "book_filter": book,
+        "year_filter": [year, year_to] if year is not None else None,
         "returned": len(results),
         "total_chars": used_chars,
         "hits": results,
@@ -330,6 +355,239 @@ def tool_lookup_tan_atlas(args):
     return {"query": query, "year": year, "count": len(results), "plates": results}
 
 
+def _load_landmarks():
+    global _LANDMARKS_CACHE
+    if _LANDMARKS_CACHE is None:
+        if os.path.exists(LANDMARKS_GEOJSON):
+            with open(LANDMARKS_GEOJSON, "r", encoding="utf-8") as f:
+                _LANDMARKS_CACHE = json.load(f).get("features", [])
+        else:
+            _LANDMARKS_CACHE = []
+    return _LANDMARKS_CACHE
+
+
+def _load_settlements():
+    global _SETTLEMENTS_CACHE
+    if _SETTLEMENTS_CACHE is None:
+        if os.path.exists(SETTLEMENTS_GEOJSON):
+            with open(SETTLEMENTS_GEOJSON, "r", encoding="utf-8") as f:
+                _SETTLEMENTS_CACHE = json.load(f).get("features", [])
+        else:
+            _SETTLEMENTS_CACHE = []
+    return _SETTLEMENTS_CACHE
+
+
+def tool_resolve_places(args):
+    """
+    批量古地名精确解析（与前端 3D 沙盘完全共享同一套 5 级优先级）：
+    ① 精校雄关/战地精确名称（kind=='pass' 或 calibrated==True）→ ② CHGIS V6 当年有效郡县 →
+    ③ 江山历代城邑 → ④ 其余古迹精确名与雄关别名 → ⑤ CHGIS 跨时期兜底（标 out_of_era）；
+    未命中明确报 status='MISS'，彻底杜绝 AI 生成战役 JSON 时猜坐标。
+    """
+    raw_names = args.get("names")
+    if not isinstance(raw_names, list) or not raw_names:
+        raise ValueError("Missing required non-empty list parameter: names")
+    year = args.get("year")
+    year = int(year) if (year is not None and year != "") else None
+
+    landmarks = _load_landmarks()
+    settlements = _load_settlements()
+    conn = sqlite3.connect(CHGIS_DB) if os.path.exists(CHGIS_DB) else None
+    if conn:
+        conn.row_factory = sqlite3.Row
+
+    resolved = []
+    missed = []
+
+    for raw in raw_names[:40]:
+        q = str(raw or "").strip()
+        if not q:
+            continue
+        q_simp = q.translate(T2S)
+        hit = None
+
+        # 1) 精校雄关/战地（kind=='pass' 或 calibrated==True）精确名称命中（不含宽泛别名，也不让上游粗略古迹压过 CHGIS 精校县治如陈仓）
+        for f in landmarks:
+            pr = f.get("properties") or {}
+            if not (pr.get("kind") == "pass" or pr.get("calibrated")):
+                continue
+            nm = (pr.get("name") or "").translate(T2S)
+            if q_simp == nm:
+                app = pr.get("appear", -403)
+                van = pr.get("vanish", 2026)
+                coords = f["geometry"]["coordinates"]
+                hit = {
+                    "query": q,
+                    "status": "OK",
+                    "source": "landmarks_calibrated",
+                    "name": pr.get("name"),
+                    "lon": coords[0],
+                    "lat": coords[1],
+                    "modern": pr.get("modern") or "",
+                    "span": [app, van],
+                    "out_of_era": bool(year is not None and not (app <= year <= van)),
+                    "note": pr.get("note") or "",
+                }
+                break
+
+        # 2) CHGIS V6 当年有效精确匹配（name_ch 或 name_short）
+        if hit is None and conn is not None:
+            rows = conn.execute(
+                """
+                SELECT name_ch, name_short, type_ch, level, lon, lat, beg_yr, end_yr, pres_loc
+                FROM places
+                WHERE name_ch = ? OR name_short = ? OR name_ft = ?
+                """,
+                (q_simp, q_simp, q),
+            ).fetchall()
+            if rows:
+                if year is not None:
+                    active = [r for r in rows if r["beg_yr"] <= year <= r["end_yr"]]
+                    if active:
+                        active.sort(key=lambda r: (0 if r["level"] == "pref" else 1, -(r["end_yr"] - r["beg_yr"])))
+                        r = active[0]
+                        hit = {
+                            "query": q,
+                            "status": "OK",
+                            "source": "chgis_v6",
+                            "name": r["name_ch"],
+                            "lon": r["lon"],
+                            "lat": r["lat"],
+                            "modern": r["pres_loc"] or "",
+                            "span": [r["beg_yr"], r["end_yr"]],
+                            "out_of_era": False,
+                            "note": f"CHGIS {r['type_ch'] or r['level']}（当年有效）",
+                        }
+
+        # 3) 江山历代城邑精确匹配（当期优先，其次全期）
+        if hit is None and settlements:
+            s_matches = []
+            for f in settlements:
+                pr = f.get("properties") or {}
+                anc = (pr.get("ancient") or "").translate(T2S)
+                mod = (pr.get("modern") or "").translate(T2S)
+                if q_simp == anc or q_simp == mod:
+                    y_from = pr.get("from", -403)
+                    y_to = pr.get("to", 1948)
+                    in_yr = year is None or (y_from <= year <= y_to)
+                    s_matches.append((0 if in_yr else 1, 0 if q_simp == anc else 1, f))
+            if s_matches:
+                s_matches.sort(key=lambda x: (x[0], x[1]))
+                in_yr_flag, _, f = s_matches[0]
+                pr = f["properties"]
+                coords = f["geometry"]["coordinates"]
+                hit = {
+                    "query": q,
+                    "status": "OK",
+                    "source": "jiangshan_settlements",
+                    "name": pr.get("ancient") or q,
+                    "lon": coords[0],
+                    "lat": coords[1],
+                    "modern": pr.get("modern") or "",
+                    "span": [pr.get("from", -403), pr.get("to", 1948)],
+                    "out_of_era": bool(year is not None and in_yr_flag == 1),
+                    "note": pr.get("remark") or "江山历代名城",
+                }
+
+        # 4) 其余古迹名胜精确名 + 精校雄关/战地别名匹配（排在 CHGIS/江山精确匹配之后）
+        if hit is None:
+            for f in landmarks:
+                pr = f.get("properties") or {}
+                nm = (pr.get("name") or "").translate(T2S)
+                if q_simp == nm:
+                    app = pr.get("appear", -403)
+                    van = pr.get("vanish", 2026)
+                    coords = f["geometry"]["coordinates"]
+                    hit = {
+                        "query": q,
+                        "status": "OK",
+                        "source": "landmarks_site",
+                        "name": pr.get("name"),
+                        "lon": coords[0],
+                        "lat": coords[1],
+                        "modern": pr.get("modern") or "",
+                        "span": [app, van],
+                        "out_of_era": bool(year is not None and not (app <= year <= van)),
+                        "note": pr.get("note") or "",
+                    }
+                    break
+        if hit is None:
+            for f in landmarks:
+                pr = f.get("properties") or {}
+                aliases = [a.strip().translate(T2S) for a in (pr.get("aliases") or "").split("/") if a.strip()]
+                if q_simp in aliases:
+                    app = pr.get("appear", -403)
+                    van = pr.get("vanish", 2026)
+                    coords = f["geometry"]["coordinates"]
+                    hit = {
+                        "query": q,
+                        "status": "OK",
+                        "source": "landmarks_alias",
+                        "name": pr.get("name"),
+                        "lon": coords[0],
+                        "lat": coords[1],
+                        "modern": pr.get("modern") or "",
+                        "span": [app, van],
+                        "out_of_era": bool(year is not None and not (app <= year <= van)),
+                        "note": f"别名命中「{pr.get('name')}」 · {pr.get('note') or ''}".strip(" ·"),
+                    }
+                    break
+
+        # 5) CHGIS V6 跨时期精确/模糊兜底（明确标注 out_of_era 警示）
+        if hit is None and conn is not None:
+            rows = conn.execute(
+                """
+                SELECT name_ch, name_short, type_ch, level, lon, lat, beg_yr, end_yr, pres_loc
+                FROM places
+                WHERE name_ch = ? OR name_short = ? OR name_ch LIKE ? OR pres_loc LIKE ?
+                LIMIT 15
+                """,
+                (q_simp, q_simp, f"{q_simp}%", f"%{q_simp}%"),
+            ).fetchall()
+            if rows:
+                def _rank(r):
+                    exact = 0 if (r["name_ch"] == q_simp or r["name_short"] == q_simp) else 1
+                    dist = 0 if year is None else (0 if r["beg_yr"] <= year <= r["end_yr"] else min(abs(year - r["beg_yr"]), abs(year - r["end_yr"])))
+                    return (exact, dist, 0 if r["level"] == "pref" else 1)
+
+                rows.sort(key=_rank)
+                r = rows[0]
+                out_era = bool(year is not None and not (r["beg_yr"] <= year <= r["end_yr"]))
+                hit = {
+                    "query": q,
+                    "status": "OK",
+                    "source": "chgis_v6_fallback",
+                    "name": r["name_ch"],
+                    "lon": r["lon"],
+                    "lat": r["lat"],
+                    "modern": r["pres_loc"] or "",
+                    "span": [r["beg_yr"], r["end_yr"]],
+                    "out_of_era": out_era,
+                    "note": f"CHGIS 跨期匹配（置废 {r['beg_yr']}..{r['end_yr']}）" if out_era else f"CHGIS {r['type_ch'] or r['level']}",
+                }
+
+        if hit is not None:
+            resolved.append(hit)
+        else:
+            missed.append(q)
+            resolved.append({
+                "query": q,
+                "status": "MISS",
+                "source": None,
+                "note": "本地雄关/CHGIS/江山城邑均未命中，建议调 lookup_tan_atlas 查阅谭图原页核实，严禁猜测坐标",
+            })
+
+    if conn:
+        conn.close()
+    return {
+        "year": year,
+        "total": len(resolved),
+        "matched": len(resolved) - len(missed),
+        "missed": missed,
+        "places": resolved,
+    }
+
+
 MCP_TOOLS = [
     {
         "name": "search_classics",
@@ -349,6 +607,14 @@ MCP_TOOLS = [
                     "type": "string",
                     "enum": ["all", "资治通鉴", "史记"],
                     "description": "Restrict search to a specific book (default: 'all').",
+                },
+                "year": {
+                    "type": "integer",
+                    "description": "Optional exact historical year filter for《资治通鉴》(-403 to 959, negative for BCE, e.g. -206, 228, 757).",
+                },
+                "year_to": {
+                    "type": "integer",
+                    "description": "Optional end year for a year range filter [year..year_to] in《资治通鉴》.",
                 },
                 "search_notes": {
                     "type": "boolean",
@@ -420,6 +686,30 @@ MCP_TOOLS = [
             },
         },
     },
+    {
+        "name": "resolve_places",
+        "description": (
+            "Batch-resolve historical Chinese place names using the exact same 5-tier priority as the 3D sandbox "
+            "(1. calibrated strategic passes/fortresses exact name -> 2. active CHGIS V6 counties/prefectures -> "
+            "3. Jiangshan settlements -> 4. other landmark sites & pass aliases -> 5. CHGIS cross-era fallback with "
+            "out_of_era warning). Unmatched names explicitly return status='MISS' to prevent coordinate hallucination."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "names": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "List of ancient or modern place names to resolve (max 40, e.g. ['钓鱼城','合州','潼关','陈仓','好畤']).",
+                },
+                "year": {
+                    "type": "integer",
+                    "description": "Optional historical year (negative for BCE, e.g. -206, 228, 757, 1259) to prefer active-era jurisdictions.",
+                },
+            },
+            "required": ["names"],
+        },
+    },
 ]
 
 
@@ -459,6 +749,8 @@ def handle_request(msg):
                     data = tool_lookup_chgis_place(args)
                 elif name == "lookup_tan_atlas":
                     data = tool_lookup_tan_atlas(args)
+                elif name == "resolve_places":
+                    data = tool_resolve_places(args)
                 else:
                     raise ValueError(f"Unknown tool: {name}")
                 return {

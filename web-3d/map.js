@@ -15,11 +15,14 @@ const CHGIS_LAKES_URL = '../data/hydro/chgis_lakes_1820.geojson';
 const MING_ROUTES_URL = '../data/roads/ming_courier_routes.geojson';
 const MOUNTAIN_ROADS_URL = '../data/roads/strategic_mountain_roads.geojson';
 const TAN_ATLAS_INDEX_URL = '../data/tan-atlas/tan_atlas_index.json';
-const TERRARIUM_URLS = [
+// 主 DEM 源：Mapterhorn（Copernicus 30m 512px 无损 WebP Terrarium，秦岭/巴蜀深谷锐度显著优于 SRTM）
+const MAPTERHORN_DEM_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
+// 备用 DEM 源（AWS SRTM Terrarium，留作离线/故障切换备用）
+const TERRARIUM_FALLBACK_URLS = [
   'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
   'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'
 ];
-const TERRARIUM_URL = TERRARIUM_URLS[0];
+const TERRARIUM_URL = MAPTERHORN_DEM_URL;
 const HD_WATER_TILEJSON_URL = 'https://tiles.openfreemap.org/planet';
 const ESRI_SAT_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const ESRI_RELIEF_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}';
@@ -28,8 +31,8 @@ const ESRI_RELIEF_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Wo
 const STRATEGIC_PLACES = [
   { name: '钓鱼城', aliases: ['钓鱼山', '合州钓鱼城'], modern: '重庆合川东钓鱼山半岛', lon: 106.3104, lat: 30.0056, zoom: 12.6, pitch: 68, note: '嘉陵江、渠江、涪江三江汇流，三面临江绝壁半岛，南宋抗蒙合州山城核心。' },
   { name: '大散关', aliases: ['散关'], modern: '陕西宝鸡西南大散岭', lon: 107.0547, lat: 34.2836, zoom: 11.8, pitch: 65, note: '秦岭西段险关，扼川陕陈仓故道咽喉。' },
-  { name: '废丘', aliases: ['犬丘', '兴平', '槐里'], modern: '陕西咸阳兴平东南', lon: 108.458, lat: 34.285, note: '秦末雍王章邯都城' },
-  { name: '好畤', aliases: ['乾县'], modern: '陕西咸阳乾县东', lon: 108.285, lat: 34.558, note: '关中渭北古邑' },
+  { name: '废丘', aliases: ['犬丘'], modern: '陕西咸阳兴平东南', lon: 108.458, lat: 34.285, note: '秦末雍王章邯都城，汉高祖三年更名槐里' },
+  { name: '好畤', aliases: ['永寿'], modern: '陕西永寿县点头镇好畤村', lon: 108.0613, lat: 34.5823, note: '关中渭北古邑' },
   { name: '潼关', aliases: ['桃林塞', '老潼关', '古潼关'], modern: '陕西渭南潼关秦东镇（老潼关）', lon: 110.3208, lat: 34.6029, zoom: 11.6, pitch: 65, note: '北临黄河 90° 大拐弯与渭河入黄口，南倚秦岭华山，关中东大门。' },
   { name: '函谷关', aliases: ['秦函谷关', '汉函谷关'], modern: '河南灵宝市函谷关镇', lon: 110.9035, lat: 34.633, zoom: 11.5, pitch: 64, note: '秦汉关中与中原核心关隘' },
   { name: '武关', aliases: ['少习关'], modern: '陕西商洛丹凤县武关镇', lon: 110.6239, lat: 33.6039, zoom: 11.6, pitch: 64, note: '连接南阳盆地与关中的险关，关中四关南大门。' },
@@ -1327,21 +1330,50 @@ function clearCustomOverlays() {
 }
 
 // =========================================================================
-// 地名检索与解析
+// 地名检索与解析（与 MCP `resolve_places` 严格保持同一套 5 级优先级，实现前后端 100% 同源）
 // =========================================================================
 function resolvePlaceByName(name) {
   if (!name) return null;
   const q = String(name).trim();
   const y = state.currentYear;
+  const lmFeats = (state.rawLandmarks && state.rawLandmarks.features) || [];
 
-  // 1. 优先精确匹配 CHGIS 当年有效县/府州郡
+  // 1. 精校雄关/战地（kind==='pass' 或 calibrated===true）【精确名称】命中
+  for (let i = 0; i < lmFeats.length; i++) {
+    const f = lmFeats[i];
+    const p = f.properties || {};
+    if (!(p.kind === 'pass' || p.calibrated)) continue;
+    if (p.name === q) {
+      return {
+        name: p.name,
+        modern: p.modern || '',
+        lon: f.geometry.coordinates[0],
+        lat: f.geometry.coordinates[1],
+        note: [p.range, p.note].filter(Boolean).join(' · ') || '精校关隘/战地'
+      };
+    }
+  }
+  // 2. CHGIS V6 当年有效精确匹配（优先府州郡，其次县治）
+  let bestActiveChgis = null;
   for (let i = 0; i < state.chgisRows.length; i++) {
     const r = state.chgisRows[i];
     if (y >= r[5] && y <= r[6] && (r[0] === q || r[1] === q)) {
-      return { name: r[0], modern: r[7] || '', lon: r[3], lat: r[4], note: `CHGIS V6 (${formatYear(r[5])}–${formatYear(r[6])})` };
+      if (!bestActiveChgis || (r[8] === 0 && bestActiveChgis[8] !== 0)) {
+        bestActiveChgis = r;
+        if (r[8] === 0) break;
+      }
     }
   }
-  // 2. 江山时序当期城邑
+  if (bestActiveChgis) {
+    return {
+      name: bestActiveChgis[0],
+      modern: bestActiveChgis[7] || '',
+      lon: bestActiveChgis[3],
+      lat: bestActiveChgis[4],
+      note: `CHGIS V6 (${formatYear(bestActiveChgis[5])}–${formatYear(bestActiveChgis[6])})`
+    };
+  }
+  // 3. 江山时序历代城邑（当期优先，其次全期）
   for (const f of state.currentSettlements) {
     const p = f.properties;
     if (p.ancient === q || p.modern === q) {
@@ -1354,15 +1386,56 @@ function resolvePlaceByName(name) {
       };
     }
   }
-  // 3. 高频关隘/战地词典
+  if (state.rawSettlements && state.rawSettlements.features) {
+    for (const f of state.rawSettlements.features) {
+      const p = f.properties;
+      if (p.ancient === q || p.modern === q) {
+        return {
+          name: p.ancient,
+          modern: p.modern || '',
+          lon: f.geometry.coordinates[0],
+          lat: f.geometry.coordinates[1],
+          note: p.remark || `江山历代城邑 (${formatYear(p.from)}–${formatYear(p.to)})`
+        };
+      }
+    }
+  }
+  // 4. 其余古迹名胜精确名 + 精校雄关/战地别名命中（排在 CHGIS/江山精确匹配之后）
+  for (let i = 0; i < lmFeats.length; i++) {
+    const f = lmFeats[i];
+    const p = f.properties || {};
+    if (p.name === q) {
+      return {
+        name: p.name,
+        modern: p.modern || '',
+        lon: f.geometry.coordinates[0],
+        lat: f.geometry.coordinates[1],
+        note: [p.range, p.note].filter(Boolean).join(' · ') || '历史古迹'
+      };
+    }
+  }
+  for (let i = 0; i < lmFeats.length; i++) {
+    const f = lmFeats[i];
+    const p = f.properties || {};
+    const aliases = (p.aliases || '').split('/').map((a) => a.trim()).filter(Boolean);
+    if (aliases.includes(q)) {
+      return {
+        name: p.name,
+        modern: p.modern || '',
+        lon: f.geometry.coordinates[0],
+        lat: f.geometry.coordinates[1],
+        note: [p.range, p.note].filter(Boolean).join(' · ') || '精校关隘/战地'
+      };
+    }
+  }
   for (const p of STRATEGIC_PLACES) {
     if (p.name === q || (p.aliases && p.aliases.includes(q))) return { ...p };
   }
-  // 4. CHGIS 跨时期精确匹配
+  // 5. CHGIS 跨时期精确兜底
   for (let i = 0; i < state.chgisRows.length; i++) {
     const r = state.chgisRows[i];
     if (r[0] === q || r[1] === q) {
-      return { name: r[0], modern: r[7] || '', lon: r[3], lat: r[4], note: `CHGIS V6 (${formatYear(r[5])}–${formatYear(r[6])})` };
+      return { name: r[0], modern: r[7] || '', lon: r[3], lat: r[4], note: `CHGIS V6 跨期 (${formatYear(r[5])}–${formatYear(r[6])})` };
     }
   }
   return null;
@@ -1735,6 +1808,7 @@ async function applyCustomJson(payload) {
 
   const resolvedMap = new Map();
   const resolvedPlaces = [];
+  const missingPlaces = new Set();
 
   for (const item of payload.places || []) {
     const rawName = typeof item === 'string' ? item : item.name;
@@ -1747,7 +1821,10 @@ async function applyCustomJson(payload) {
         lat = base.lat;
       }
     }
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
+      if (rawName) missingPlaces.add(rawName);
+      continue;
+    }
 
     const pObj = {
       name: rawName || (base && base.name) || '地标',
@@ -1812,6 +1889,8 @@ async function applyCustomJson(payload) {
       if (pt) {
         rawCoords.push([pt.lon, pt.lat]);
         stopNames.push(sName);
+      } else if (sName) {
+        missingPlaces.add(sName);
       }
     }
     if (rawCoords.length >= 2) {
@@ -1867,7 +1946,10 @@ async function applyCustomJson(payload) {
         lat = ref.lat;
       }
     }
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
+      if (ev.place) missingPlaces.add(ev.place);
+      continue;
+    }
     compiledEvents.push({
       t: Number.isFinite(Number(ev.t)) ? Math.max(0, Math.min(1, Number(ev.t))) : 0.5,
       type: ev.type || 'clash',
@@ -1940,8 +2022,7 @@ async function applyCustomJson(payload) {
             date: b.date || '',
             label: b.label || '',
             title: b.title || b.text || '',
-            detail: b.detail || b.summary || '',
-            camera: b.camera || null
+            detail: b.detail || b.summary || ''
           }))
           .sort((a, b) => a.t - b.t)
       : [];
@@ -2055,6 +2136,12 @@ async function applyCustomJson(payload) {
     resolvedPlaces.forEach((p) => bounds.extend([p.lon, p.lat]));
     state.map.fitBounds(bounds, { padding: getCameraPadding(), pitch: 48, maxZoom: 8, duration: 900 });
   }
+
+  if (missingPlaces.size) {
+    const list = Array.from(missingPlaces);
+    const preview = list.slice(0, 6).join('、') + (list.length > 6 ? ` 等${list.length}处` : '');
+    showToast(`⚠️ 以下地名未匹配到坐标已跳过：${preview}`, 5200);
+  }
 }
 
 // =========================================================================
@@ -2109,7 +2196,7 @@ function setupContoursLayer(map) {
     const demSource = new window.mlcontour.DemSource({
       url: TERRARIUM_URL,
       encoding: 'terrarium',
-      maxzoom: 13,
+      maxzoom: 12,
       worker: true
     });
     demSource.setupMaplibre(maplibregl);
@@ -2277,14 +2364,14 @@ function initMap() {
       version: 8,
       glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
       sources: {
-        // 单套双域名 AWS Terrarium DEM（Z14 仅近景关城按需加载）驱动 3D 网格 + GPU 分层设色 + 多向山影 + 等高线
+        // Mapterhorn Copernicus 30m DEM（512px 无损 WebP，Z12 等效 256px Z13 ≈ 19m/px）驱动 3D 网格 + 分层设色 + 多向山影 + 等高线
         'terrain-dem': {
           type: 'raster-dem',
-          tiles: TERRARIUM_URLS,
+          tiles: [MAPTERHORN_DEM_URL],
           encoding: 'terrarium',
-          tileSize: 256,
-          maxzoom: 14,
-          attribution: 'AWS Terrain Tiles · 江山时序 · CHGIS V6'
+          tileSize: 512,
+          maxzoom: 12,
+          attribution: 'Mapterhorn (Copernicus DEM 30m) · 江山时序 · CHGIS V6'
         },
         // 仅用于 Z10+ 近景真实宽江面/半岛水域渲染及「精装浮雕」自然植被（严格过滤，绝不加载房屋与现代公路）
         'src-hd-water': {
@@ -3503,33 +3590,36 @@ function bindUI() {
     parseAndRunJson(document.getElementById('jsonInput').value);
   });
   document.getElementById('copyPromptBtn').addEventListener('click', async () => {
-    const promptText = `请结合历史地理与原典讲解该战役，并在末尾附一段标准 JSON 用于我的「江山 3D 沙盘」战史动态推演（坐标 WGS-84，places 支持 faction/color/garrison 标示阵营与重兵驻守，frontlines 标示阵营分界防线及可选 breachAt 攻破节点，style 可选 main/flank/feint/retreat，events 支持 clash/siege/capture/ambush/fire）：
+    const promptText = `你是一位严谨、自然健谈的中国历史与历史地理伴读。回答问题时不用套死板模板，按我的提问自然展开即可，但请严格遵守以下底线：
+1. 以《史记》《资治通鉴》等正史及胡三省注/三家注为准，绝不把《三国演义》《东周列国志》等演义或野史当史实；如遇正史与演义冲突，请顺口点明。
+2. 绝不凭记忆编造古文引文或猜测冷门地名经纬度；不确定时如开启联网检索，只采信原典古籍库（如维基文库、ctext）、学术论文/博物院与有明确引注的词条，严拒百家号/搜狐号/头条号等营销号与贴吧野史；仅查到非权威说法须明确标为「存疑」。
+3. 仅当涉及战役、行军、防线或我要求看图时，在回复最末尾单独附一段标准 JSON 供我 Ctrl+V 粘贴进本地「左图右史 3D 沙盘」（坐标为 WGS-84；若不确定某小地名精确经纬度可省略 lon/lat 由本地沙盘自动解析；不要输出 beats[].camera）：
+
 \`\`\`json
 {
-  "title": "战役名称",
+  "title": "战役或态势名称",
   "year": -206,
-  "summary": "两句话概括地理因果与双方部署",
+  "summary": "一两句话概括地理与战局因果",
   "places": [
-    { "name": "陈仓", "modern": "陕西宝鸡市东", "lon": 107.2786, "lat": 34.3693, "faction": "雍", "color": "#38bdf8", "garrison": "章邯守军", "role": "防线西端重镇", "note": "简注" }
+    { "name": "陈仓", "modern": "今陕西宝鸡东", "lon": 107.2786, "lat": 34.3693, "faction": "雍", "color": "#38bdf8", "garrison": "章邯守军", "role": "防线锁钥", "note": "简注" }
   ],
   "frontlines": [
-    { "name": "秦岭防线（雍 · 汉分界）", "color": "#38bdf8", "breachAt": 0.62, "points": ["大散关", "陈仓", [107.85, 33.95], [108.95, 33.95]] }
+    { "name": "秦岭防线（雍·汉分界）", "color": "#38bdf8", "breachAt": 0.62, "points": ["大散关", "陈仓", [108.35, 34.04]] }
   ],
   "routes": [
-    { "name": "汉军奇袭陈仓", "faction": "汉", "commander": "韩信/刘邦", "troops": "主力奇兵", "style": "flank", "color": "#ef4444", "start": 0.15, "end": 0.85, "stops": ["南郑", "故道", "陈仓", "废丘"] }
+    { "name": "路线名", "faction": "汉", "commander": "韩信", "troops": "主力奇兵", "style": "main|flank|feint|retreat", "snapRoad": true, "color": "#ef4444", "start": 0.15, "end": 0.62, "stops": ["南郑", "故道", "大散关", "陈仓"] }
   ],
   "events": [
-    { "t": 0.55, "type": "clash", "place": "陈仓", "title": "陈仓之战", "date": "前206年八月", "detail": "汉军突袭陈仓，大破章邯。", "color": "#ef4444" }
+    { "t": 0.60, "type": "clash|siege|capture|ambush|fire", "place": "陈仓", "faction": "汉", "title": "陈仓之战", "date": "前206年八月", "detail": "战况简述", "color": "#ef4444" }
   ],
   "beats": [
-    { "t": 0.05, "date": "前206年八月", "label": "第一幕", "title": "明修栈道，佯动牵制", "detail": "樊哙、周勃等部在褒斜道佯作修栈，牵制雍军主力。" },
-    { "t": 0.52, "date": "前206年八月", "label": "第二幕", "title": "暗度陈仓，突袭雍王", "detail": "汉军主力循故道北出大散关，直扑陈仓破章邯。" }
+    { "t": 0.05, "date": "前206年八月", "label": "第一幕", "title": "阶段标题", "detail": "一句话说明" }
   ]
 }
 \`\`\``;
     try {
       await navigator.clipboard.writeText(promptText);
-      showToast('已复制新版战史推演提示词');
+      showToast('已复制伴读提示词');
     } catch (_) {
       document.getElementById('jsonInput').value = promptText;
       showToast('已填入输入框');
