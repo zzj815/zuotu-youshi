@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>江山 3D 沙盘 · 历史地理伴读</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23b5452f'/%3E%3Crect x='3' y='3' width='26' height='26' rx='4' fill='none' stroke='%23f6e7c8' stroke-width='1.5'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='17' font-family='serif' font-weight='bold' fill='%23f6e7c8'%3E%E5%8F%B2%3C/text%3E%3C/svg%3E" />
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css" />
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+  <script src="./vendor/maplibre-contour.min.js"></script>
+
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- 顶部纪年横幅 -->
+  <header id="topBanner" class="ink-panel">
+    <div class="banner-row">
+      <span id="yearBadge" class="badge-cinnabar">前 206 年</span>
+      <h2 id="bannerTitle" class="font-serif-cn">秦末汉初</h2>
+      <span id="snapshotTag" class="badge-mono">s_qin_206</span>
+    </div>
+    <p id="bannerSummary" class="banner-summary">加载历史图层中...</p>
+  </header>
+
+  <!-- 加载提示 -->
+  <div id="loadingBar" class="ink-panel hidden">
+    <span class="spinner"></span>
+    <span id="loadingText">正在加载历史图层...</span>
+  </div>
+
+  <!-- 左侧收起后的悬浮按钮 -->
+  <button id="openPanelBtn" class="ink-panel floating-toggle hidden" title="展开控制面板">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+    <span class="font-serif-cn">江山 3D</span>
+  </button>
+
+  <!-- 左侧精简控制面板 -->
+  <aside id="sidePanel" class="ink-panel">
+    <div class="panel-header">
+      <div>
+        <div class="brand-line">
+          <span class="dot-cinnabar"></span>
+          <h1 class="font-serif-cn">江山 3D 沙盘</h1>
+        </div>
+        <p class="subtitle">无级缩放 3D 山川 · 历代政区与古水系</p>
+      </div>
+      <button id="collapsePanelBtn" class="icon-btn" title="收起面板全屏观图">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="panel-body custom-scroll">
+      <!-- 1. 历史年份与朝代 -->
+      <section class="panel-section">
+        <div class="section-head">
+          <h3>历史纪年（前403 – 1948）</h3>
+          <span id="dynastyLabel" class="mono-gold">秦</span>
+        </div>
+
+        <div class="year-input-row">
+          <button id="prevPhaseBtn" class="btn-subtle btn-xs" title="上一时期">◀</button>
+          <input id="yearNumberInput" type="number" min="-403" max="1948" step="1" value="-206" title="负数代表公元前，如 -206" />
+          <button id="applyYearBtn" class="btn-gold btn-xs">跳转</button>
+          <button id="nextPhaseBtn" class="btn-subtle btn-xs" title="下一时期">▶</button>
+        </div>
+
+        <input id="yearSlider" type="range" min="-403" max="1948" step="1" value="-206" />
+        <div class="year-ticks">
+          <span style="left: 0%;" class="tick-left">前403</span>
+          <span style="left: 17.2%;">1 汉</span>
+          <span style="left: 49.3%;">755 唐</span>
+          <span style="left: 75.3%;">1368 明</span>
+          <span style="left: 100%;" class="tick-right">1948</span>
+        </div>
+
+        <div class="select-row">
+          <select id="dynastySelect" title="快速切换朝代"></select>
+        </div>
+      </section>
+
+      <!-- 2. 古今地名检索 -->
+      <section class="panel-section">
+        <div class="section-head">
+          <h3>地名快速定位</h3>
+          <button id="clearMarkersBtn" class="link-btn">清标点</button>
+        </div>
+        <div class="search-wrap">
+          <input id="placeSearchInput" type="text" placeholder="搜万余古县/名城：陈仓、好畤、故道、阴平..." autocomplete="off" />
+          <div id="searchResults" class="search-dropdown hidden custom-scroll"></div>
+        </div>
+      </section>
+
+      <!-- 3. 历史图层开关 -->
+      <section class="panel-section">
+        <div class="section-head">
+          <h3>历史图层</h3>
+          <span id="layerStats" class="mono-muted">--</span>
+        </div>
+
+        <div class="toggle-grid">
+          <label class="toggle-chip">
+            <input type="checkbox" id="togglePolity" checked />
+            <span>政权疆域</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="togglePrefecture" checked />
+            <span>郡 / 州 / 府</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggleHydro" checked />
+            <span>高精水系</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggleRoads" checked />
+            <span>山道与官道</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggleCorridor" checked />
+            <span>长城/运河</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggleSettlement" checked />
+            <span>历代大城</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggleChgis" checked />
+            <span>CHGIS 古县治</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggleLandmarks" checked />
+            <span>雄关与古迹</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggleContours" checked />
+            <span>地形等高线</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggleAncientHydro" />
+            <span>古河道变迁</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggle3DTerrain" checked />
+            <span>3D 山川起伏</span>
+          </label>
+        </div>
+
+        <!-- 线条与图例速览 -->
+        <div class="legend-strip">
+          <span><i class="lg-line lg-river"></i>江河水系</span>
+          <span><i class="lg-line lg-road"></i>山道/官道</span>
+          <span><i class="lg-line lg-polity"></i>政权界</span>
+          <span><i class="lg-line lg-pref"></i>郡县界</span>
+          <span><i class="lg-line lg-corr"></i>长城/运河</span>
+          <span><i class="lg-diamond"></i>雄关</span>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>政区填充透明度</span>
+            <span id="polityOpacityVal" class="mono-gold">24%</span>
+          </div>
+          <input id="polityOpacitySlider" type="range" min="0" max="65" step="2" value="24" />
+        </div>
+      </section>
+
+      <!-- 4. 底图与地形起伏 -->
+      <section class="panel-section">
+        <div class="section-head">
+          <h3>底图与地形起伏</h3>
+        </div>
+        <div class="basemap-grid">
+          <button data-basemap="qinglv" class="basemap-btn active" title="纯高程矿物青绿设色（零现代建筑）">青绿山水</button>
+          <button data-basemap="natural" class="basemap-btn" title="自然地貌高程色阶（零现代建筑）">自然地貌</button>
+          <button data-basemap="relief" class="basemap-btn" title="Esri Z13 精装山体晕渲 + 纯自然林地植被（零现代建筑）">精装浮雕</button>
+          <button data-basemap="vintagesat" class="basemap-btn" title="无字高清卫星图 + 复古压暗降饱和（细看关城绝壁推荐）">复古卫星</button>
+          <button data-basemap="parchment" class="basemap-btn" title="复古羊皮纸地形图（零现代建筑）">复古羊皮</button>
+          <button data-basemap="ink" class="basemap-btn" title="暗墨沙盘高亮推演（零现代建筑）">暗墨沙盘</button>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>3D 起伏倍率</span>
+            <span id="exagVal" class="mono-gold">2.2x</span>
+          </div>
+          <input id="exagSlider" type="range" min="0" max="6" step="0.2" value="2.2" />
+          <div class="range-hints">
+            <span>0x 平面</span>
+            <span>1.6–2.4x 真实自然</span>
+            <span>6x 夸张</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. 可选：折叠式 JSON 标绘入口 -->
+      <details class="panel-section json-details">
+        <summary>
+          <span>自定义标点 / 行军推演 JSON（可选）</span>
+        </summary>
+        <div class="json-body">
+          <textarea id="jsonInput" rows="3" placeholder="可粘贴 AI 生成的战役/路线 JSON，或在页面任意处按 Ctrl+V 直接开启动态行军推演..."></textarea>
+          <div class="btn-row">
+            <button id="execJsonBtn" class="btn-cinnabar flex-1">载入推演</button>
+            <button id="copyPromptBtn" class="btn-gold">复制提示词</button>
+            <button id="resetViewBtn" class="btn-subtle">复位</button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </aside>
+
+  <!-- 右上角快捷视角按钮 -->
+  <div class="map-controls">
+    <button id="toggle3DBtn" class="ink-panel ctrl-btn active" title="切换 3D 俯仰 / 2D 俯视">3D</button>
+    <button id="tanAtlasBtn" class="ink-panel ctrl-btn" title="对照谭其骧《中国历史地图集》（全8册499幅高清原图，含夏商周春秋战国）">谭</button>
+    <button id="measureBtn" class="ink-panel ctrl-btn" title="古代行军测距尺（点击地图量算公里/华里/行军天数）">尺</button>
+    <button id="pitchUpBtn" class="ink-panel ctrl-btn" title="压低仰视山脉">∠+</button>
+    <button id="pitchDownBtn" class="ink-panel ctrl-btn" title="抬高俯视全景">∠-</button>
+    <button id="resetNorthBtn" class="ink-panel ctrl-btn" title="正北归位">N</button>
+    <button id="zoomInBtn" class="ink-panel ctrl-btn" title="放大">＋</button>
+    <button id="zoomOutBtn" class="ink-panel ctrl-btn" title="缩小">－</button>
+  </div>
+
+  <!-- 古代行军测距尺浮窗 -->
+  <div id="measureHud" class="ink-panel hidden">
+    <div class="measure-head">
+      <strong class="gold-text">古代行军测距尺</strong>
+      <span class="mono-muted">点击地图连续打点 · Esc 退出</span>
+    </div>
+    <div id="measureStats" class="measure-stats">请在地图上依次点击起点与途经点...</div>
+    <div class="measure-actions">
+      <button id="measureUndoBtn" class="btn-subtle btn-xs">撤销一点</button>
+      <button id="measureClearBtn" class="btn-subtle btn-xs">清空</button>
+      <button id="measureExitBtn" class="btn-gold btn-xs">完成退出</button>
+    </div>
+  </div>
+
+  <!-- 地点/要素详情浮窗 -->
+  <div id="detailCard" class="ink-panel hidden">
+    <div class="detail-head">
+      <div>
+        <div class="detail-title-row">
+          <h4 id="detailTitle" class="font-serif-cn"></h4>
+          <span id="detailBadge" class="badge-cinnabar"></span>
+        </div>
+        <div id="detailSub" class="detail-sub"></div>
+        <div id="detailCoord" class="detail-coord"></div>
+      </div>
+      <button id="closeDetailBtn" class="icon-btn" title="关闭">✕</button>
+    </div>
+    <p id="detailNote" class="detail-note"></p>
+  </div>
+
+  <!-- 按需浮现的动态行军推演播放条（未载入路线时默认完全隐藏） -->
+  <div id="marchPlayer" class="ink-panel hidden">
+    <div class="march-top">
+      <div id="marchLegend" class="march-legend"></div>
+      <div class="march-top-right">
+        <button id="marchFrontlineToggle" class="btn-subtle btn-xs active" title="显示 / 隐藏阵营防线与驻防标识">防线</button>
+        <button id="marchUnitsToggle" class="btn-subtle btn-xs active" title="显示 / 隐藏随军将旗兵牌">兵牌</button>
+        <button id="marchCloseBtn" class="icon-btn" title="清空路线并关闭推演条">✕</button>
+      </div>
+    </div>
+    <div class="march-stage-row">
+      <span id="marchDateBadge" class="march-date-badge hidden"></span>
+      <div id="marchBeatText" class="march-beat"></div>
+    </div>
+    <div id="marchBeatDesc" class="march-beat-desc hidden"></div>
+    <div class="march-controls">
+      <button id="marchPrevBeatBtn" class="btn-subtle btn-xs" title="上一幕">⏮</button>
+      <button id="marchPlayBtn" class="btn-cinnabar btn-xs" title="播放 / 暂停">▶ 播放</button>
+      <button id="marchNextBeatBtn" class="btn-subtle btn-xs" title="下一幕">⏭</button>
+      <div class="march-slider-wrap">
+        <div id="marchTicks" class="march-ticks"></div>
+        <input id="marchSlider" type="range" min="0" max="1000" step="1" value="1000" />
+      </div>
+      <span id="marchPct" class="mono-gold">100%</span>
+      <button id="marchSpeedBtn" class="btn-subtle btn-xs" title="切换播放速度">1x</button>
+    </div>
+  </div>
+
+  <!-- 谭其骧《中国历史地图集》499幅高清对照窗（按需开启，支持按当前3D年份/位置智能匹配 + 滚轮无极缩放拖拽） -->
+  <section id="tanAtlasModal" class="ink-panel hidden">
+    <div class="tan-header">
+      <div class="tan-title-group">
+        <strong class="font-serif-cn gold-text">谭其骧《中国历史地图集》</strong>
+        <span id="tanPlateMeta" class="mono-muted">全8册 · 499幅</span>
+      </div>
+      <div class="tan-head-actions">
+        <button id="tanSyncBtn" class="btn-gold btn-xs" title="按当前 3D 沙盘年份与画面中心自动匹配分幅">匹配当前视角</button>
+        <button id="tanWideBtn" class="btn-subtle btn-xs" title="切换半屏对照 / 宽屏精读">宽屏</button>
+        <button id="tanCloseBtn" class="icon-btn" title="关闭谭图对照窗 (Esc)">✕</button>
+      </div>
+    </div>
+
+    <div class="tan-toolbar">
+      <select id="tanEraSelect" title="按时期浏览（含先周、西周、春秋、战国至清）"></select>
+      <input id="tanSearchInput" type="text" placeholder="搜全部499幅：春秋、晋、楚、关中、长安、四川..." autocomplete="off" />
+    </div>
+
+    <div id="tanPlateStrip" class="tan-plate-strip custom-scroll"></div>
+
+    <div id="tanViewport" class="tan-viewport">
+      <img id="tanImg" alt="谭其骧历史地图" draggable="false" />
+      <div id="tanEmptyHint" class="tan-empty hidden">未找到匹配图幅</div>
+    </div>
+
+    <div class="tan-footer">
+      <div class="tan-nav-btns">
+        <button id="tanPrevBtn" class="btn-subtle btn-xs" title="上一幅">◀ 上一幅</button>
+        <button id="tanNextBtn" class="btn-subtle btn-xs" title="下一幅">下一幅 ▶</button>
+      </div>
+      <div class="tan-zoom-btns">
+        <button id="tanZoomOutBtn" class="btn-subtle btn-xs" title="缩小">－</button>
+        <span id="tanZoomVal" class="mono-gold">100%</span>
+        <button id="tanZoomInBtn" class="btn-subtle btn-xs" title="放大">＋</button>
+        <button id="tanFitBtn" class="btn-subtle btn-xs" title="恢复适应窗口">适应窗口</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 底部极简提示 -->
+  <div class="bottom-hud">
+    <div class="ink-panel hint-pill">
+      <span id="cameraStatus" class="mono-gold">Z5.5 · 倾角 46°</span>
+      <span>WASD 移动 · Q/E 旋转 · 右键俯仰 · 滚轮缩放(拉近自动浮现雄关与古县)</span>
+    </div>
+  </div>
+
+  <div id="toastBox" class="hidden"></div>
+
+  <script src="./map.js"></script>
+</body>
+</html>

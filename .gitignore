@@ -1,0 +1,53 @@
+# =========================================================================
+# 版权与第三方数据严格忽略清单（本仓库仅托管原创代码与构建脚本）
+# =========================================================================
+
+# 1. 个人古籍电子书与原典索引库（严禁上传受版权保护的出版物与衍生库）
+classics/
+data/classics/
+
+# 2. 个人历史地图集扫描图与本地目录索引（如谭其骧《中国历史地图集》）
+tan-atlas/
+data/tan-atlas/
+
+# 3. 第三方上游开源仓库（请按 README 指引自行拉取与导出）
+jiangshan-map-main/
+
+# 4. 第三方学术 GIS 原始包与本地衍生数据（可通过 tools-mcp/ 脚本离线重建）
+data/chgis/
+data/hydro/
+data/landmarks/
+data/roads/ming_courier_routes.geojson
+
+# 5. 个人本地开发笔记与环境配置（防泄露本机路径）
+plan.md
+.env
+.env.*
+mcp_config.json
+
+# 6. 通用大文件 / 媒体 / 缓存 / 临时产物
+*.epub
+*.pdf
+*.sqlite
+*.sqlite3
+*.db
+*.zip
+*.7z
+*.rar
+*.shp
+*.dbf
+*.shx
+*.prj
+*.cpg
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.tif
+*.tiff
+*.pmtiles
+__pycache__/
+*.py[cod]
+node_modules/
+.DS_Store
+Thumbs.db
