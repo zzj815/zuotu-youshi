@@ -1,16 +1,31 @@
 #!/usr/bin/env python3
 """
 Zero-Dependency Stdio MCP Server: `history-kb`
-提供低 Token 原典检索（《资治通鉴·胡三省注》《史记三家注》）与 CHGIS V6 县级古地名查询：
-  1. `search_classics`      — 按关键词检索本地 SQLite FTS5（本地 0 token，返回严格限字）
+提供低 Token 原典检索（《资治通鉴·胡三省注》《史记三家注》）、按篇提要、电子年表与古地名精校：
+  1. `search_classics`      — 按关键词与年份检索本地 SQLite FTS5（返回严格限字）
   2. `read_classic_passage` — 读取命中段落前后上下文
-  3. `lookup_chgis_place`   — 查询 CHGIS V6 15,738 条秦至清府州郡县精确坐标与置废年份
+  3. `get_chapter_outline`  — 按《史记》130篇标准篇名或《通鉴》卷次快速获取整篇骨架提要
+  4. `lookup_chronology`    — 共和元年(-841)至清末诸侯/帝王纪年换算与同期列国横向对照
+  5. `resolve_places`       — 与前端 3D 沙盘同源的 5 级批量古地名精确解析
+  6. `lookup_chgis_place`   — 查询 CHGIS V6 15,738 条秦至清府州郡县精确坐标与置废年份
+  7. `lookup_tan_atlas`     — 检索本地 499 幅谭其骧《中国历史地图集》册页与坐标
 """
 import json
 import os
 import re
 import sqlite3
 import sys
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+from chronology_data import (
+    SHIJI_CHAPTERS,
+    format_year_cn,
+    match_shiji_chapter,
+    parse_cn_number,
+    query_chronology,
+)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLASSICS_DB = os.path.join(ROOT, "data", "classics", "classics.sqlite")
@@ -598,6 +613,220 @@ def tool_resolve_places(args):
     }
 
 
+def _int_to_cn_vol(n):
+    digits = "零一二三四五六七八九"
+    if n <= 0:
+        return str(n)
+    parts = []
+    hundreds = n // 100
+    rem = n % 100
+    tens = rem // 10
+    ones = rem % 10
+    if hundreds:
+        parts.append(digits[hundreds] + "百")
+        if tens == 0 and ones > 0:
+            parts.append("零")
+    if tens:
+        if hundreds == 0 and tens == 1:
+            parts.append("十")
+        else:
+            parts.append(digits[tens] + "十")
+    if ones:
+        parts.append(digits[ones])
+    return "".join(parts)
+
+
+def tool_get_chapter_outline(args):
+    """按《史记》130篇篇名/简称/卷次或《资治通鉴》卷次快速获取整篇段落骨架与纪年分布。"""
+    raw_ch = str(args.get("chapter") or "").strip()
+    if not raw_ch:
+        raise ValueError("Missing required parameter: chapter")
+    book_arg = str(args.get("book") or "auto").strip()
+    para_offset = max(1, int(args.get("para_offset", 1)))
+    max_chars = max(600, min(int(args.get("max_chars", 2800)), 4200))
+
+    if not os.path.exists(CLASSICS_DB):
+        raise FileNotFoundError(
+            "本地原典数据库尚未构建（data/classics/classics.sqlite 不存在）。"
+            "请先将个人合法持有的古籍 EPUB 放入 classics/ 目录，然后运行 python tools-mcp/build_classics.py。"
+        )
+
+    q_simp = raw_ch.translate(T2S)
+    shiji_hits = match_shiji_chapter(q_simp)
+
+    # 自动判定书目
+    if book_arg in ("史记", "资治通鉴"):
+        book = book_arg
+    else:
+        if any(k in q_simp for k in ("通鉴", "资治通鉴")):
+            book = "资治通鉴"
+        elif any(k in q_simp for k in ("本纪", "世家", "列传", "年表", "月表", "世表", "书")) or (shiji_hits and shiji_hits[0][3] <= 2):
+            book = "史记"
+        else:
+            # 纯卷号：超过 130 必为通鉴，否则优先史记
+            m_n = re.search(r"([一二三四五六七八九十百0-9]+)", q_simp)
+            v_try = parse_cn_number(m_n.group(1)) if m_n else None
+            book = "资治通鉴" if (v_try and v_try > 130) else ("史记" if shiji_hits else "资治通鉴")
+
+    conn = sqlite3.connect(CLASSICS_DB)
+    conn.row_factory = sqlite3.Row
+    vol_order = None
+    canonical_title = raw_ch
+    vol_num = None
+    category = ""
+
+    if book == "史记":
+        if not shiji_hits:
+            conn.close()
+            raise ValueError(f"未在《史记》130篇标准目录中匹配到：{raw_ch}")
+        vol_num, category, canonical_title, _ = shiji_hits[0]
+        cn_vol = f"卷{_int_to_cn_vol(vol_num)}"
+        row = conn.execute(
+            "SELECT vol_order FROM passages WHERE book='史记' AND (vol_label=? OR chapter=? OR chapter LIKE ?) LIMIT 1",
+            (cn_vol, cn_vol, f"%{canonical_title}%"),
+        ).fetchone()
+        if row:
+            vol_order = row["vol_order"]
+        else:
+            # 兜底按标准卷次偏移（跳过序言）
+            row2 = conn.execute(
+                "SELECT vol_order FROM passages WHERE book='史记' AND vol_label LIKE '卷%' GROUP BY vol_order ORDER BY vol_order LIMIT 1 OFFSET ?",
+                (vol_num - 1,),
+            ).fetchone()
+            vol_order = row2["vol_order"] if row2 else None
+    else:
+        q_clean = re.sub(r"^(资治通鉴|通鉴)[·•\s]*", "", q_simp).strip()
+        m_v = re.search(r"卷?第?\s*([一二三四五六七八九十百0-9]+)", q_clean)
+        vol_num = parse_cn_number(m_v.group(1)) if m_v else None
+        if vol_num and 1 <= vol_num <= 294:
+            cn_vol = f"卷第{_int_to_cn_vol(vol_num)}"
+            canonical_title = f"资治通鉴{cn_vol}"
+            row = conn.execute(
+                "SELECT vol_order FROM passages WHERE book='资治通鉴' AND (chapter LIKE ? OR vol_label LIKE ?) LIMIT 1",
+                (f"%{cn_vol}", f"%{cn_vol}"),
+            ).fetchone()
+            if row:
+                vol_order = row["vol_order"]
+        if vol_order is None:
+            row = conn.execute(
+                "SELECT vol_order, chapter FROM passages WHERE book='资治通鉴' AND chapter LIKE ? LIMIT 1",
+                (f"%{q_clean}%",),
+            ).fetchone()
+            if row:
+                vol_order = row["vol_order"]
+                canonical_title = row["chapter"]
+
+    if vol_order is None:
+        conn.close()
+        raise ValueError(f"在本地《{book}》数据库中未定位到：{raw_ch}")
+
+    rows = conn.execute(
+        """
+        SELECT para_idx, era, year_from, year_to, body_simp
+        FROM passages
+        WHERE book = ? AND vol_order = ?
+        ORDER BY para_idx
+        """,
+        (book, vol_order),
+    ).fetchall()
+    conn.close()
+
+    total_paras = len(rows)
+    total_body_chars = sum(len(r["body_simp"] or "") for r in rows)
+    years = [r["year_from"] for r in rows if r["year_from"] is not None]
+    year_span = [min(years), max(years)] if years else None
+
+    sliced = [r for r in rows if r["para_idx"] >= para_offset]
+    # 为每段分配动态摘要字数，尽量单次覆盖整篇骨架（超长篇可配合 para_offset 续看）
+    per_para_budget = max(14, min(95, (max_chars // max(1, len(sliced))) - 5))
+    outline = []
+    used = 0
+    truncated = False
+    for r in sliced:
+        body = (r["body_simp"] or "").strip().replace("\n", " ")
+        if not body:
+            continue
+        snippet = body if len(body) <= per_para_budget else body[:per_para_budget].rstrip() + "…"
+        entry = {
+            "para_idx": r["para_idx"],
+            "chars": len(body),
+            "preview": snippet,
+        }
+        if r["year_from"] is not None:
+            entry["year"] = r["year_from"]
+        if used + len(snippet) + 4 > max_chars:
+            truncated = True
+            break
+        used += len(snippet) + 4
+        outline.append(entry)
+
+    result = {
+        "book": book,
+        "vol_num": vol_num,
+        "vol_order": vol_order,
+        "title": canonical_title,
+        "category": category,
+        "total_paragraphs": total_paras,
+        "total_chars": total_body_chars,
+        "year_span": year_span,
+        "shown_paragraphs": len(outline),
+        "truncated": truncated,
+        "outline": outline,
+    }
+    if book == "史记" and len(shiji_hits) > 1:
+        result["other_matches"] = [f"卷{v} {t}" for v, _, t, _ in shiji_hits[1:5]]
+    return result
+
+
+def tool_lookup_chronology(args):
+    """电子年表查询：共和元年(-841)至清末诸侯/帝王纪年换算、同期列国对照与当年《资治通鉴》大事。"""
+    query = str(args.get("query") or "").strip().translate(T2S)
+    year = args.get("year")
+    state_filter = str(args.get("state") or "").strip().translate(T2S) or None
+    if not query and (year is None or year == ""):
+        raise ValueError("Provide at least one of 'query' (e.g. '魏惠王十八年', '陈宣公二十一年') or 'year' (e.g. -353).")
+
+    res = query_chronology(query=query, year=year, state_filter=state_filter)
+    ty = res.get("year")
+
+    # 若命中公元年份在《资治通鉴》覆盖区间 (-403..959) 且本地库已建，附带当年通鉴大事提要
+    tongjian_events = []
+    if ty is not None and -403 <= ty <= 959 and os.path.exists(CLASSICS_DB):
+        conn = sqlite3.connect(CLASSICS_DB)
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            """
+            SELECT vol_order, chapter, para_idx, body_simp
+            FROM passages
+            WHERE book = '资治通鉴' AND year_from <= ? AND year_to >= ?
+            ORDER BY vol_order, para_idx
+            LIMIT 8
+            """,
+            (ty, ty),
+        ).fetchall()
+        conn.close()
+        budget = 480
+        used = 0
+        for r in rows:
+            txt = (r["body_simp"] or "").strip()
+            if not txt:
+                continue
+            snip = txt[:95] + ("…" if len(txt) > 95 else "")
+            if used + len(snip) > budget:
+                break
+            used += len(snip)
+            tongjian_events.append({
+                "chapter": r["chapter"],
+                "vol_order": r["vol_order"],
+                "para_idx": r["para_idx"],
+                "preview": snip,
+            })
+
+    if tongjian_events:
+        res["tongjian_year_events"] = tongjian_events
+    return res
+
+
 MCP_TOOLS = [
     {
         "name": "search_classics",
@@ -720,6 +949,63 @@ MCP_TOOLS = [
             "required": ["names"],
         },
     },
+    {
+        "name": "get_chapter_outline",
+        "description": (
+            "Locate any chapter of《史记》(all 130 chapters by standard title, alias, or volume number such as '陈杞世家', "
+            "'晋世家', '孙子吴起列传', '卷三十六') or《资治通鉴》(294 vols, e.g. '通鉴卷二', '卷七十一') and return its "
+            "vol_order, total paragraphs, year span, and compact per-paragraph previews for low-token chapter navigation."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "chapter": {
+                    "type": "string",
+                    "description": "Chapter title, short name, or volume number (e.g. '陈杞世家', '晋世家', '商君列传', '通鉴卷二').",
+                },
+                "book": {
+                    "type": "string",
+                    "enum": ["auto", "史记", "资治通鉴"],
+                    "description": "Target book (default 'auto', automatically inferred from chapter name).",
+                },
+                "para_offset": {
+                    "type": "integer",
+                    "description": "Optional starting 1-based para_idx for paginating long chapters (default 1).",
+                },
+                "max_chars": {
+                    "type": "integer",
+                    "description": "Hard character cap for previews (default 2800, max 4200).",
+                },
+            },
+            "required": ["chapter"],
+        },
+    },
+    {
+        "name": "lookup_chronology",
+        "description": (
+            "Convert Chinese historical regnal/era years (841 BCE Gonghe Regency through 1911 CE, covering Zhou kings, "
+            "Spring & Autumn / Warring States lords such as '魏惠王十八年', '陈宣公二十一年', '晋文公五年', and imperial era "
+            "names such as '天宝十四载', '建安五年') to exact BCE/CE years + Gan-Zhi, list contemporaneous rulers across states, "
+            "and attach《资治通鉴》entries for that year when within -403..959."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Regnal/era year string or ruler name (e.g. '魏惠王十八年', '陈宣公二十一年', '晋文公', '天宝十四载').",
+                },
+                "year": {
+                    "type": "integer",
+                    "description": "Optional exact BCE/CE year (negative for BCE, e.g. -353, -598, 755) to list contemporaneous rulers.",
+                },
+                "state": {
+                    "type": "string",
+                    "description": "Optional state/dynasty filter for disambiguation (e.g. '齐', '晋', '魏', '陈', '唐').",
+                },
+            },
+        },
+    },
 ]
 
 
@@ -761,6 +1047,10 @@ def handle_request(msg):
                     data = tool_lookup_tan_atlas(args)
                 elif name == "resolve_places":
                     data = tool_resolve_places(args)
+                elif name == "get_chapter_outline":
+                    data = tool_get_chapter_outline(args)
+                elif name == "lookup_chronology":
+                    data = tool_lookup_chronology(args)
                 else:
                     raise ValueError(f"Unknown tool: {name}")
                 return {

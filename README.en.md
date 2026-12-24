@@ -49,7 +49,8 @@ Reading physical editions of *Shiji* (`史记`) and *Zizhi Tongjian* (`资治通
   - **A\* Ancient-Road Snapping**: Marching arrows follow real valley passes and imperial courier roads rather than straight lines across mountain ridges;
   - **Rich Tactical Layer**: Main / flank / feint / retreat styles, breachable defensive frontlines (`breachAt`), garrison shields, toggleable moving unit badges, battle/siege/fire/capture events, and double-flip recaptures;
   - **Auto Contact-Time Causality**: Synchronizes battle triggers, breaches, and enemy retreats to exact road-contact arrival times.
-- **Zero-Dependency MCP Server (`history-kb`)**: 5 tools including `search_classics` (with sexagenary-cycle verified paragraph-level year filtering across all 32,723 paragraphs of *Zizhi Tongjian*), `read_classic_passage`, `resolve_places` (5-tier priority unified with the 3D frontend), `lookup_chgis_place`, and `lookup_tan_atlas`. Ships with a concise, non-rigid [AGENTS.md](./AGENTS.md).
+- **Built-in Reading Tools**: `WASD`/`Q`/`E` navigation, **3D Terrain Drawing Pen** (6 colors, freehand & arrow strokes anchored directly onto 3D relief, dashed/width controls, `Ctrl+Z` undo), historical march-distance ruler, and optional side-by-side high-res atlas viewer.
+- **Zero-Dependency MCP Server (`history-kb`)**: 7 tools including `search_classics` (with sexagenary-cycle verified paragraph-level year filtering across all 32,723 paragraphs of *Zizhi Tongjian*), `read_classic_passage`, `get_chapter_outline` (all 130 *Shiji* chapters by title & 294 *Tongjian* volumes), `lookup_chronology` (841 BCE–1911 CE regnal/era year converter & contemporaneous rulers), `resolve_places` (5-tier priority unified with the 3D frontend), `lookup_chgis_place`, and `lookup_tan_atlas`. Ships with a concise, non-rigid [AGENTS.md](./AGENTS.md).
 
 ---
 

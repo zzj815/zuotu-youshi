@@ -252,6 +252,18 @@ const state = {
     active: false,
     pts: []
   },
+  draw: {
+    active: false,
+    drawing: false,
+    color: '#ef4444',
+    tool: 'free',
+    dashed: false,
+    width: 4,
+    strokes: [],
+    currentStroke: null,
+    lastScreenPt: null,
+    rafPending: false
+  },
   march: {
     active: false,
     playing: false,
@@ -543,6 +555,7 @@ function updateMeasureDisplay() {
 }
 
 function setMeasureMode(on) {
+  if (on && state.draw.active) setDrawMode(false);
   state.measure.active = on;
   document.getElementById('measureBtn').classList.toggle('active', on);
   document.getElementById('measureHud').classList.toggle('hidden', !on);
@@ -554,6 +567,121 @@ function setMeasureMode(on) {
     updateMeasureDisplay();
   } else {
     updateMeasureDisplay();
+  }
+}
+
+// =========================================================================
+// 3D 地理画笔（贴合地形表面，自由线 / 箭头线 / 多色 / 粗细 / 虚实 / 撤销）
+// =========================================================================
+function updateDrawData() {
+  const m = state.map;
+  if (!m) return;
+  const lineSrc = m.getSource('src-draw-lines');
+  const arrowSrc = m.getSource('src-draw-arrows');
+  if (!lineSrc || !arrowSrc) return;
+
+  const all = state.draw.currentStroke ? [...state.draw.strokes, state.draw.currentStroke] : state.draw.strokes;
+  const lineFeatures = [];
+  const arrowFeatures = [];
+
+  for (const s of all) {
+    if (!s.coords || s.coords.length < 2) continue;
+    lineFeatures.push({
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: s.coords },
+      properties: {
+        color: s.color,
+        width: s.width,
+        dashed: Boolean(s.dashed)
+      }
+    });
+
+    if (s.arrow) {
+      const n = s.coords.length;
+      const tip = s.coords[n - 1];
+      // 回溯找离终点稍有间距的参考点，避免抬手微小抖动导致箭头偏歪
+      let refIdx = Math.max(0, n - 2);
+      for (let i = n - 2; i >= 0; i--) {
+        refIdx = i;
+        if (Math.hypot(tip[0] - s.coords[i][0], tip[1] - s.coords[i][1]) >= 0.012 || n - 1 - i >= 5) {
+          break;
+        }
+      }
+      const prev = s.coords[refIdx];
+      const bearing = calcBearingDeg(prev[0], prev[1], tip[0], tip[1]);
+      arrowFeatures.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: tip },
+        properties: {
+          color: s.color,
+          bearing,
+          size: Math.max(0.55, Math.min(1.05, 0.45 + s.width * 0.08))
+        }
+      });
+    }
+  }
+
+  lineSrc.setData({ type: 'FeatureCollection', features: lineFeatures });
+  arrowSrc.setData({ type: 'FeatureCollection', features: arrowFeatures });
+
+  const countEl = document.getElementById('drawCount');
+  if (countEl) countEl.textContent = `共 ${state.draw.strokes.length} 笔`;
+  document.getElementById('drawBtn')?.classList.toggle('has-strokes', state.draw.strokes.length > 0);
+}
+
+function scheduleDrawRefresh() {
+  if (state.draw.rafPending) return;
+  state.draw.rafPending = true;
+  requestAnimationFrame(() => {
+    state.draw.rafPending = false;
+    updateDrawData();
+  });
+}
+
+function finishCurrentStroke() {
+  if (!state.draw.drawing) return;
+  state.draw.drawing = false;
+  const s = state.draw.currentStroke;
+  state.draw.currentStroke = null;
+  state.draw.lastScreenPt = null;
+  if (s && s.coords.length >= 2) {
+    state.draw.strokes.push(s);
+  }
+  updateDrawData();
+}
+
+function undoDrawStroke() {
+  if (state.draw.drawing) finishCurrentStroke();
+  if (!state.draw.strokes.length) return;
+  state.draw.strokes.pop();
+  updateDrawData();
+}
+
+function clearDrawStrokes() {
+  state.draw.drawing = false;
+  state.draw.currentStroke = null;
+  state.draw.lastScreenPt = null;
+  state.draw.strokes = [];
+  updateDrawData();
+}
+
+function setDrawMode(on) {
+  if (on && state.measure.active) setMeasureMode(false);
+  if (!on && state.draw.drawing) finishCurrentStroke();
+  state.draw.active = on;
+  document.getElementById('drawBtn')?.classList.toggle('active', on);
+  document.getElementById('drawHud')?.classList.toggle('hidden', !on);
+  if (state.map) {
+    const m = state.map;
+    if (on) {
+      m.dragPan.disable();
+      m.doubleClickZoom.disable();
+      m.getCanvas().style.cursor = 'crosshair';
+    } else {
+      m.dragPan.enable();
+      m.doubleClickZoom.enable();
+      m.getCanvas().style.cursor = '';
+    }
   }
 }
 
@@ -2420,7 +2548,9 @@ function initMap() {
         'src-custom-routes': { type: 'geojson', data: emptyFC() },
         'src-custom-arrows': { type: 'geojson', data: emptyFC() },
         'src-measure-line': { type: 'geojson', data: emptyFC() },
-        'src-measure-pts': { type: 'geojson', data: emptyFC() }
+        'src-measure-pts': { type: 'geojson', data: emptyFC() },
+        'src-draw-lines': { type: 'geojson', data: emptyFC() },
+        'src-draw-arrows': { type: 'geojson', data: emptyFC() }
       },
       terrain: {
         source: 'terrain-dem',
@@ -3173,6 +3303,61 @@ function initMap() {
             'text-halo-color': 'rgba(138, 28, 20, 0.95)',
             'text-halo-width': 1.9
           }
+        },
+        // 用户手绘 3D 地理画笔（贴合地形表面，旋转缩放永不飘移）
+        {
+          id: 'layer-draw-casing',
+          type: 'line',
+          source: 'src-draw-lines',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-color': 'rgba(8, 12, 18, 0.72)',
+            'line-width': ['+', ['coalesce', ['get', 'width'], 4], 2.4]
+          }
+        },
+        {
+          id: 'layer-draw-solid',
+          type: 'line',
+          source: 'src-draw-lines',
+          filter: ['!=', ['get', 'dashed'], true],
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-color': ['coalesce', ['get', 'color'], '#ef4444'],
+            'line-width': ['coalesce', ['get', 'width'], 4],
+            'line-opacity': 0.94
+          }
+        },
+        {
+          id: 'layer-draw-dashed',
+          type: 'line',
+          source: 'src-draw-lines',
+          filter: ['==', ['get', 'dashed'], true],
+          layout: { 'line-join': 'round', 'line-cap': 'butt' },
+          paint: {
+            'line-color': ['coalesce', ['get', 'color'], '#ef4444'],
+            'line-width': ['coalesce', ['get', 'width'], 4],
+            'line-dasharray': [2.2, 1.4],
+            'line-opacity': 0.94
+          }
+        },
+        {
+          id: 'layer-draw-arrows',
+          type: 'symbol',
+          source: 'src-draw-arrows',
+          layout: {
+            'icon-image': 'march-arrow',
+            'icon-size': ['coalesce', ['get', 'size'], 0.78],
+            'icon-rotate': ['coalesce', ['get', 'bearing'], 0],
+            'icon-rotation-alignment': 'map',
+            'icon-pitch-alignment': 'map',
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true
+          },
+          paint: {
+            'icon-color': ['coalesce', ['get', 'color'], '#ef4444'],
+            'icon-halo-color': '#0a0e14',
+            'icon-halo-width': 1.8
+          }
         }
       ]
     }
@@ -3212,8 +3397,37 @@ function initMap() {
     document.getElementById('toggle3DBtn').classList.toggle('active', map.getPitch() > 5);
   });
 
-  // 点击查看雄关 / 古迹 / CHGIS 古县 / 城邑 / 廊道 / 政区详情（测距模式优先打点）
+  // 3D 地理画笔绘制事件（仅拦截左键；右键旋转与滚轮缩放照常使用）
+  map.on('mousedown', (e) => {
+    if (!state.draw.active || !e.originalEvent || e.originalEvent.button !== 0) return;
+    e.originalEvent.preventDefault();
+    state.draw.drawing = true;
+    state.draw.lastScreenPt = { x: e.point.x, y: e.point.y };
+    state.draw.currentStroke = {
+      color: state.draw.color,
+      width: state.draw.width,
+      dashed: state.draw.dashed,
+      arrow: state.draw.tool === 'arrow',
+      coords: [[e.lngLat.lng, e.lngLat.lat]]
+    };
+  });
+
+  map.on('mousemove', (e) => {
+    if (!state.draw.active || !state.draw.drawing || !state.draw.currentStroke) return;
+    const prev = state.draw.lastScreenPt;
+    if (prev && Math.hypot(e.point.x - prev.x, e.point.y - prev.y) < 4) return;
+    state.draw.lastScreenPt = { x: e.point.x, y: e.point.y };
+    state.draw.currentStroke.coords.push([e.lngLat.lng, e.lngLat.lat]);
+    scheduleDrawRefresh();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (state.draw.drawing) finishCurrentStroke();
+  });
+
+  // 点击查看雄关 / 古迹 / CHGIS 古县 / 城邑 / 廊道 / 政区详情（画笔/测距模式优先）
   map.on('click', (e) => {
+    if (state.draw.active) return;
     if (state.measure.active) {
       state.measure.pts.push([e.lngLat.lng, e.lngLat.lat]);
       updateMeasureDisplay();
@@ -3328,8 +3542,12 @@ function initMap() {
   });
 
   ['layer-pass-symbol', 'layer-site-dot', 'layer-site-label', 'layer-chgis-dot', 'layer-chgis-label', 'layer-settlement-label', 'layer-mtn-roads', 'layer-mtn-roads-label', 'layer-corridors-line'].forEach((lid) => {
-    map.on('mouseenter', lid, () => (map.getCanvas().style.cursor = 'pointer'));
-    map.on('mouseleave', lid, () => (map.getCanvas().style.cursor = ''));
+    map.on('mouseenter', lid, () => {
+      if (!state.draw.active && !state.measure.active) map.getCanvas().style.cursor = 'pointer';
+    });
+    map.on('mouseleave', lid, () => {
+      map.getCanvas().style.cursor = state.draw.active || state.measure.active ? 'crosshair' : '';
+    });
   });
 }
 
@@ -3639,6 +3857,37 @@ function bindUI() {
   });
   document.getElementById('measureExitBtn').addEventListener('click', () => setMeasureMode(false));
 
+  // 3D 地理画笔按钮与浮条控件
+  document.getElementById('drawBtn')?.addEventListener('click', () => setDrawMode(!state.draw.active));
+  document.querySelectorAll('.draw-color-swatch').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.draw.color = btn.dataset.color;
+      document.querySelectorAll('.draw-color-swatch').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+  document.querySelectorAll('.draw-tool-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.draw.tool = btn.dataset.tool;
+      document.querySelectorAll('.draw-tool-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+  document.getElementById('drawDashBtn')?.addEventListener('click', (e) => {
+    state.draw.dashed = !state.draw.dashed;
+    e.currentTarget.classList.toggle('active', state.draw.dashed);
+  });
+  document.querySelectorAll('.draw-width-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.draw.width = Number(btn.dataset.width) || 4;
+      document.querySelectorAll('.draw-width-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+  document.getElementById('drawUndoBtn')?.addEventListener('click', undoDrawStroke);
+  document.getElementById('drawClearBtn')?.addEventListener('click', () => {
+    clearDrawStrokes();
+    showToast('已清空手绘笔迹');
+  });
+  document.getElementById('drawExitBtn')?.addEventListener('click', () => setDrawMode(false));
+
   // 谭其骧《中国历史地图集》499幅高清对照窗
   setupTanAtlasViewer();
 
@@ -3827,8 +4076,17 @@ function bindUI() {
         closeTanAtlasModal();
         return;
       }
+      if (e.code === 'Escape' && state.draw.active) {
+        setDrawMode(false);
+        return;
+      }
       if (e.code === 'Escape' && state.measure.active) {
         setMeasureMode(false);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ' && state.draw.active && !isTypingTarget(document.activeElement)) {
+        e.preventDefault();
+        undoDrawStroke();
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(document.activeElement)) return;

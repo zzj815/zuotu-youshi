@@ -226,6 +226,7 @@
     <button id="toggle3DBtn" class="ink-panel ctrl-btn active" title="切换 3D 俯仰 / 2D 俯视">3D</button>
     <button id="tanAtlasBtn" class="ink-panel ctrl-btn" title="对照谭其骧《中国历史地图集》（全8册499幅高清原图，含夏商周春秋战国）">谭</button>
     <button id="measureBtn" class="ink-panel ctrl-btn" title="古代行军测距尺（点击地图量算公里/华里/行军天数）">尺</button>
+    <button id="drawBtn" class="ink-panel ctrl-btn" title="3D 地理画笔（在地形上直接勾线、画箭头与圈地，贴合山川不偏移）">笔</button>
     <button id="pitchUpBtn" class="ink-panel ctrl-btn" title="压低仰视山脉">∠+</button>
     <button id="pitchDownBtn" class="ink-panel ctrl-btn" title="抬高俯视全景">∠-</button>
     <button id="resetNorthBtn" class="ink-panel ctrl-btn" title="正北归位">N</button>
@@ -244,6 +245,49 @@
       <button id="measureUndoBtn" class="btn-subtle btn-xs">撤销一点</button>
       <button id="measureClearBtn" class="btn-subtle btn-xs">清空</button>
       <button id="measureExitBtn" class="btn-gold btn-xs">完成退出</button>
+    </div>
+  </div>
+
+  <!-- 3D 地理画笔浮窗 -->
+  <div id="drawHud" class="ink-panel hidden">
+    <div class="draw-head">
+      <strong class="gold-text">3D 地理画笔</strong>
+      <span class="mono-muted">左键绘制 · 右键旋转 · Esc 退出</span>
+    </div>
+    <div class="draw-row">
+      <span class="draw-label">颜色</span>
+      <div class="draw-colors">
+        <button type="button" class="draw-color-swatch active" data-color="#ef4444" style="background:#ef4444" title="朱红"></button>
+        <button type="button" class="draw-color-swatch" data-color="#38bdf8" style="background:#38bdf8" title="靛蓝"></button>
+        <button type="button" class="draw-color-swatch" data-color="#f59e0b" style="background:#f59e0b" title="琥珀黄"></button>
+        <button type="button" class="draw-color-swatch" data-color="#10b981" style="background:#10b981" title="翠绿"></button>
+        <button type="button" class="draw-color-swatch" data-color="#c084fc" style="background:#c084fc" title="紫红"></button>
+        <button type="button" class="draw-color-swatch" data-color="#f8fafc" style="background:#f8fafc" title="素白"></button>
+      </div>
+    </div>
+    <div class="draw-row">
+      <span class="draw-label">笔触</span>
+      <div class="draw-btn-group">
+        <button type="button" class="draw-opt-btn draw-tool-btn active" data-tool="free">自由线</button>
+        <button type="button" class="draw-opt-btn draw-tool-btn" data-tool="arrow">箭头线</button>
+        <button type="button" id="drawDashBtn" class="draw-opt-btn" title="切换虚线">虚线</button>
+      </div>
+    </div>
+    <div class="draw-row">
+      <span class="draw-label">粗细</span>
+      <div class="draw-btn-group">
+        <button type="button" class="draw-opt-btn draw-width-btn" data-width="2.5">细</button>
+        <button type="button" class="draw-opt-btn draw-width-btn active" data-width="4">中</button>
+        <button type="button" class="draw-opt-btn draw-width-btn" data-width="6.5">粗</button>
+      </div>
+    </div>
+    <div class="draw-footer">
+      <span id="drawCount" class="mono-muted">共 0 笔</span>
+      <div class="draw-actions">
+        <button type="button" id="drawUndoBtn" class="btn-subtle btn-xs" title="Ctrl+Z">撤销</button>
+        <button type="button" id="drawClearBtn" class="btn-subtle btn-xs">清空</button>
+        <button type="button" id="drawExitBtn" class="btn-gold btn-xs">完成退出</button>
+      </div>
     </div>
   </div>
 

@@ -660,6 +660,7 @@ textarea {
 }
 
 .ctrl-btn {
+  position: relative;
   width: 34px;
   height: 34px;
   border-radius: 9px;
@@ -675,6 +676,17 @@ textarea {
 .ctrl-btn.active {
   background: rgba(226, 194, 133, 0.22);
   border-color: rgba(226, 194, 133, 0.72);
+}
+.ctrl-btn.has-strokes::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cinnabar);
+  box-shadow: 0 0 0 1.5px rgba(246, 231, 200, 0.85);
 }
 
 /* 详情浮窗 */
@@ -1251,6 +1263,108 @@ body.march-paused .battle-pulse {
   display: flex;
   gap: 6px;
   justify-content: flex-end;
+}
+
+/* 3D 地理画笔浮窗 */
+#drawHud {
+  position: fixed;
+  top: 12px;
+  right: 56px;
+  z-index: 33;
+  width: 286px;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.draw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.draw-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.draw-label {
+  font-size: 11px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.draw-colors {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.draw-color-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid rgba(10, 14, 20, 0.9);
+  box-shadow: 0 0 0 1px rgba(226, 194, 133, 0.32);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.draw-color-swatch:hover {
+  transform: scale(1.12);
+}
+
+.draw-color-swatch.active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px #f6e7c8, 0 0 8px rgba(246, 231, 200, 0.55);
+}
+
+.draw-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.draw-opt-btn {
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(226, 194, 133, 0.24);
+  background: rgba(255, 255, 255, 0.05);
+  color: #dcd5c9;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.draw-opt-btn:hover {
+  border-color: rgba(226, 194, 133, 0.55);
+  color: var(--paper);
+}
+
+.draw-opt-btn.active {
+  background: rgba(181, 69, 47, 0.34);
+  border-color: rgba(226, 194, 133, 0.85);
+  color: #fef08a;
+  font-weight: 700;
+}
+
+.draw-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(226, 194, 133, 0.14);
+}
+
+.draw-actions {
+  display: flex;
+  gap: 5px;
 }
 
 .gold-text {
