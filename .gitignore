@@ -43,6 +43,10 @@ mcp_config.json
 *.jpeg
 *.png
 *.webp
+# 仅放行本项目 README 展示截图（严禁放行 tan-atlas/）
+!docs/screenshots/
+!docs/screenshots/*.jpg
+!docs/screenshots/*.png
 *.tif
 *.tiff
 *.pmtiles

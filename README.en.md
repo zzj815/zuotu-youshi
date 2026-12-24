@@ -24,6 +24,18 @@
 
 > **Works out of the box with zero external data:** Clone the repo or open the Live Demo directly—**no copyrighted EPUBs, scanned atlases, or CHGIS packs required** to explore the 3D terrain themes, 20 ancient mountain corridors, calibrated passes, and `Ctrl+V` campaign replay engine. Optional local scripts progressively unlock 239 dynastic boundary snapshots, 15,738 CHGIS historical counties, local SQLite FTS5 primary-source search, and a side-by-side high-res atlas viewer.
 
+## Screenshots
+
+### 1. 3D Tactical Campaign Replay — *Chencang Raid (206 BCE)* (Mapterhorn COP30 Qinling Mountains + A\* Ancient-Road Snapping + Frontline Breach & City Capture)
+
+![Chencang Raid 3D Tactical Campaign Replay](./docs/screenshots/02_chencang_campaign_3d.jpg)
+
+### 2. Blue-Green Landscape 3D Dynastic View — *Tang Dynasty (769 CE)* (Zero Modern Buildings + Pre-Modern Rivers + Strategic Passes & Prefectures)
+
+![Blue-Green Landscape 3D Tang Dynasty Map](./docs/screenshots/01_qinglv_tang_769.jpg)
+
+---
+
 ## Architecture
 
 ```mermaid
