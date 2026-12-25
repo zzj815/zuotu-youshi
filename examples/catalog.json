@@ -1,0 +1,21 @@
+{
+  "version": "0.4",
+  "count": 15,
+  "items": [
+    { "id": "chonger", "era": "春秋战国", "book": "史记", "mode": "story", "year": -636, "title": "重耳流亡十九年", "sub": "前655–前636 · 晋世家纪行", "file": "../examples/04_chonger_exile.json" },
+    { "id": "guiling", "era": "春秋战国", "book": "史记", "mode": "battle", "year": -353, "title": "围魏救赵 · 桂陵之战", "sub": "前354–前353 · 孙膑批亢捣虚", "file": "../examples/05_guiling_battle.json" },
+    { "id": "changping", "era": "春秋战国", "book": "史记", "mode": "battle", "year": -260, "title": "长平之战", "sub": "前262–前260 · 白起合围绝粮", "file": "../examples/06_changping_battle.json" },
+    { "id": "julu", "era": "秦汉", "book": "史记", "mode": "battle", "year": -207, "title": "破釜沉舟 · 巨鹿之战", "sub": "前207 · 项羽九战破秦主力", "file": "../examples/07_julu_battle.json" },
+    { "id": "chencang", "era": "秦汉", "book": "史记", "mode": "battle", "year": -206, "title": "还定三秦 · 暗度陈仓", "sub": "前206 · 明修栈道奇出大散关", "file": "../examples/01_andu_chencang.json" },
+    { "id": "jingxing", "era": "秦汉", "book": "史记", "mode": "battle", "year": -204, "title": "背水一战 · 井陉之战", "sub": "前204 · 韩信奇骑拔赵立赤帜", "file": "../examples/08_jingxing_battle.json" },
+    { "id": "zhangqian", "era": "秦汉", "book": "史记", "mode": "story", "year": -126, "title": "凿空西域 · 张骞通西域", "sub": "前138–前126 · 十三载丝路纪行", "file": "../examples/15_zhangqian_silkroad.json" },
+    { "id": "mobei", "era": "秦汉", "book": "史记", "mode": "battle", "year": -119, "title": "封狼居胥 · 漠北之战", "sub": "前119 · 卫青霍去病双钳破漠北", "file": "../examples/09_mobei_campaign.json" },
+    { "id": "guandu", "era": "三国两晋", "book": "资治通鉴", "mode": "battle", "year": 200, "title": "官渡之战", "sub": "200 · 曹操奇袭乌巢以弱胜强", "file": "../examples/03_guandu_battle.json" },
+    { "id": "chibi", "era": "三国两晋", "book": "资治通鉴", "mode": "battle", "year": 208, "title": "火烧赤壁 · 赤壁之战", "sub": "208 · 孙刘楼船水师火攻乌林", "file": "../examples/10_chibi_battle.json" },
+    { "id": "jieting", "era": "三国两晋", "book": "资治通鉴", "mode": "battle", "year": 228, "title": "失街亭 · 诸葛亮一伐", "sub": "228 · 奇出祁山与张郃破街亭", "file": "../examples/11_jieting_campaign.json" },
+    { "id": "yinping", "era": "三国两晋", "book": "资治通鉴", "mode": "battle", "year": 263, "title": "偷渡阴平 · 魏灭蜀之战", "sub": "263 · 邓艾裹毡滚崖越摩天岭", "file": "../examples/12_yinping_raid.json" },
+    { "id": "feishui", "era": "三国两晋", "book": "资治通鉴", "mode": "battle", "year": 383, "title": "风声鹤唳 · 淝水之战", "sub": "383 · 北府精兵破前秦百万大军", "file": "../examples/13_feishui_battle.json" },
+    { "id": "anshi", "era": "大唐", "book": "资治通鉴", "mode": "battle", "year": 755, "title": "安史之乱 · 收复两京", "sub": "755–757 · 潼关破防与大反攻", "file": "../examples/02_anshi_counterattack.json" },
+    { "id": "caizhou", "era": "大唐", "book": "资治通鉴", "mode": "battle", "year": 817, "title": "雪夜入蔡州 · 淮西之战", "sub": "817 · 李愬雪夜奇袭擒吴元济", "file": "../examples/14_caizhou_night_raid.json" }
+  ]
+}

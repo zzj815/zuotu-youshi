@@ -15,10 +15,24 @@ const CHGIS_LAKES_URL = '../data/hydro/chgis_lakes_1820.geojson';
 const MING_ROUTES_URL = '../data/roads/ming_courier_routes.geojson';
 const MOUNTAIN_ROADS_URL = '../data/roads/strategic_mountain_roads.geojson';
 const TAN_ATLAS_INDEX_URL = '../data/tan-atlas/tan_atlas_index.json';
+const CATALOG_URL = '../examples/catalog.json';
+const BOOKMARK_STORAGE_KEY = 'zuotu_youshi_saved_campaigns_v1';
 const DEMO_CAMPAIGNS = {
   chencang: '../examples/01_andu_chencang.json',
   anshi: '../examples/02_anshi_counterattack.json',
-  guandu: '../examples/03_guandu_battle.json'
+  guandu: '../examples/03_guandu_battle.json',
+  chonger: '../examples/04_chonger_exile.json',
+  guiling: '../examples/05_guiling_battle.json',
+  changping: '../examples/06_changping_battle.json',
+  julu: '../examples/07_julu_battle.json',
+  jingxing: '../examples/08_jingxing_battle.json',
+  mobei: '../examples/09_mobei_campaign.json',
+  chibi: '../examples/10_chibi_battle.json',
+  jieting: '../examples/11_jieting_campaign.json',
+  yinping: '../examples/12_yinping_raid.json',
+  feishui: '../examples/13_feishui_battle.json',
+  caizhou: '../examples/14_caizhou_night_raid.json',
+  zhangqian: '../examples/15_zhangqian_silkroad.json'
 };
 // 主 DEM 源：Mapterhorn（Copernicus 30m 512px 无损 WebP Terrarium，秦岭/巴蜀深谷锐度显著优于 SRTM）
 const MAPTERHORN_DEM_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
@@ -266,6 +280,9 @@ const state = {
   },
   march: {
     active: false,
+    mode: 'battle',
+    currentPayload: null,
+    activeDemoId: '',
     playing: false,
     progress: 1,
     speed: 1,
@@ -287,6 +304,8 @@ const state = {
     lastZoneSig: ''
   },
   toastTimer: null,
+  catalogItems: [],
+  galleryEra: '全部',
   tan: {
     loaded: false,
     open: false,
@@ -359,11 +378,64 @@ function showDetailCard({ title, badge, sub, lon, lat, note }) {
   document.getElementById('detailCard').classList.remove('hidden');
 }
 
+function inferCityPieceKind(name, role, explicit) {
+  const ex = String(explicit || '').toLowerCase();
+  if (['capital', 'city', 'pass', 'camp'].includes(ex)) return ex;
+  const text = `${name || ''} ${role || ''}`;
+  if (/大营|军营|营寨|粮仓|粮囤|乌巢|壁垒|驻地|行营|水寨|坞|营$/.test(text)) return 'camp';
+  if (/关|塞|隘|口|峡|渡|津|原|岭|锁钥|要塞|门户|险关|栈道/.test(text)) return 'pass';
+  if (
+    /国都|帝都|京师|王都|陪都|都城|皇都/.test(role || '') ||
+    /^(长安|洛阳|东都洛阳|咸阳|大梁|邯郸|临淄|郢|郢都|建康|建业|汴京|开封|临安|北京|南京|燕京|许昌|许都|邺|邺城|成都|范阳|长安城)$/.test(
+      String(name || '').trim()
+    )
+  ) {
+    return 'capital';
+  }
+  return 'city';
+}
+
+function inferUnitPieceKind(rt) {
+  const ex = String(rt.unit || '').toLowerCase();
+  if (['general', 'cavalry', 'infantry', 'ship'].includes(ex)) return ex;
+  const kind = (rt.styleInfo && rt.styleInfo.kind) || 'main';
+  const text = `${rt.troops || ''} ${rt.name || ''} ${rt.commander || ''}`;
+  if (/水师|水军|舟师|楼船|艨艟|战船|舰队|火船|沿江|渡江|江防/.test(text)) return 'ship';
+  if (kind === 'feint' || kind === 'retreat' || /步|疑兵|守军|残部|步卒|民夫|守兵|伏兵/.test(text)) return 'infantry';
+  if (kind === 'flank' || /轻骑|铁骑|骑兵|游骑|突骑|奇袭|胡骑|骠骑|匈奴|突厥|回纥|蒙古|轻车/.test(text)) return 'cavalry';
+  return 'general';
+}
+
 function createPinElement(name, color = '#d94336', opts = {}) {
   const el = document.createElement('div');
   const fac = (opts.faction || '').trim();
   const gar = (opts.garrison || '').trim();
+  const role = (opts.role || '').trim();
+  const note = (opts.note || '').trim();
   const fColor = opts.color || color;
+
+  // 战役推演中的据点：全战 2.5D 微缩全家桶（帝都大殿 / 夯土城楼 / 石砌雄关 / 军营大寨 + 动态阵营帅旗）
+  if (opts.isCampaign) {
+    const pieceKind = inferCityPieceKind(name, role, opts.piece);
+    const pieceSrc = `./assets/pieces/${pieceKind}.webp`;
+    el.className = `pin-marker tw-city-marker piece-${pieceKind}${fac ? ' has-faction' : ''}`;
+    el.style.setProperty('--f-color', fColor);
+    const tipSub = [gar ? `驻防：${gar}` : '', role, note].filter(Boolean).join(' · ');
+    el.innerHTML = `
+      <div class="pin-inner tw-piece-inner">
+        <div class="tw-base-ring"></div>
+        <div class="tw-model-wrap">
+          ${fac ? `<div class="tw-flag"><span class="tw-flag-pole"></span><span class="tw-flag-cloth pin-faction-chip">${fac.slice(0, 2)}</span></div>` : ''}
+          <img class="tw-piece-img" src="${pieceSrc}" alt="${name}" draggable="false" />
+        </div>
+        <div class="tw-mini-name"><span class="pin-name-text">${name}</span></div>
+        ${tipSub ? `<div class="tw-hover-tip"><strong>${name}${fac ? `（${fac}）` : ''}</strong><span>${tipSub}</span></div>` : ''}
+      </div>
+    `;
+    return el;
+  }
+
+  // 普通地名快速检索单点标注：保持轻量古风标牌
   el.className = fac ? 'pin-marker has-faction' : 'pin-marker';
   if (fac || gar) el.style.setProperty('--f-color', fColor);
   el.innerHTML = `
@@ -955,18 +1027,25 @@ function samplePointAtDist(rt, dist) {
 
 function createUnitBadgeElement(rt) {
   const el = document.createElement('div');
-  el.className = 'unit-badge unit-hidden';
+  const kind = (rt.styleInfo && rt.styleInfo.kind) || 'main';
+  const unitPiece = inferUnitPieceKind(rt);
+  const pieceSrc = `./assets/pieces/${unitPiece}.webp`;
+
+  el.className = `unit-badge tw-unit-marker unit-${kind} unit-piece-${unitPiece} unit-hidden`;
   el.style.setProperty('--u-color', rt.color);
   const fac = (rt.faction || rt.name || '军').trim().slice(0, 1);
   const cmd = rt.commander || rt.name;
   const sub = [rt.troops, rt.styleInfo.label].filter(Boolean).join(' · ');
+
   el.innerHTML = `
-    <div class="unit-badge-inner">
-      <span class="unit-faction">${fac}</span>
-      <span class="unit-body">
-        <strong>${cmd}</strong>
-        ${sub ? `<small>${sub}</small>` : ''}
-      </span>
+    <div class="unit-badge-inner tw-piece-inner">
+      <div class="tw-base-ring tw-unit-ring"></div>
+      <div class="tw-model-wrap tw-unit-wrap">
+        <div class="tw-flag tw-unit-flag"><span class="tw-flag-pole"></span><span class="tw-flag-cloth">${fac}</span></div>
+        <img class="tw-piece-img tw-unit-img" src="${pieceSrc}" alt="${cmd}" draggable="false" />
+      </div>
+      <div class="tw-mini-name tw-unit-name">${cmd}</div>
+      <div class="tw-hover-tip"><strong>${rt.faction ? rt.faction + ' · ' : ''}${cmd}</strong><span>${sub || rt.name}</span></div>
     </div>
   `;
   el.addEventListener('click', (e) => {
@@ -981,27 +1060,18 @@ function createUnitBadgeElement(rt) {
   return el;
 }
 
-function createBattleEventElement(ev) {
-  const iconMap = {
-    clash: '⚔',
-    battle: '⚔',
-    siege: '围',
-    capture: '克',
-    ambush: '伏',
-    fire: '火'
-  };
-  const labelMap = {
-    clash: '交战',
-    battle: '会战',
-    siege: '围城',
-    capture: '克城',
-    ambush: '伏击',
-    fire: '火攻'
-  };
+function createBattleEventElement(ev, mode = 'battle') {
+  const isStory = mode === 'story';
+  const iconMap = isStory
+    ? { clash: '盟', battle: '会', siege: '留', capture: '至', ambush: '变', fire: '变' }
+    : { clash: '⚔', battle: '⚔', siege: '围', capture: '克', ambush: '伏', fire: '火' };
+  const labelMap = isStory
+    ? { clash: '会盟', battle: '大事', siege: '滞留', capture: '抵达', ambush: '变故', fire: '变故' }
+    : { clash: '交战', battle: '会战', siege: '围城', capture: '克城', ambush: '伏击', fire: '火攻' };
   const tKey = String(ev.type || 'clash').toLowerCase();
-  const icon = iconMap[tKey] || '⚔';
+  const icon = iconMap[tKey] || (isStory ? '行' : '⚔');
   const el = document.createElement('div');
-  el.className = `battle-event-marker ev-${tKey} ev-hidden`;
+  el.className = `battle-event-marker ev-${tKey}${isStory ? ' ev-story' : ''} ev-hidden`;
   el.style.setProperty('--ev-color', ev.color || '#ef4444');
   el.innerHTML = `
     <div class="battle-event-inner">
@@ -1188,11 +1258,17 @@ function renderMarchAt(progress, opts = {}) {
       }
     }
 
+    const stillMarching = localT < 0.995;
     if (coords.length >= 2) {
       activeLines.push({
         type: 'Feature',
         geometry: { type: 'LineString', coordinates: coords },
-        properties: { name: rt.name, color: rt.color, lineStyle: rt.styleInfo.lineStyle }
+        properties: {
+          name: rt.name,
+          color: rt.color,
+          lineStyle: rt.styleInfo.lineStyle,
+          active: stillMarching || t >= 0.995 ? 1 : 0
+        }
       });
     }
 
@@ -1200,10 +1276,10 @@ function renderMarchAt(progress, opts = {}) {
     arrowPoints.push({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: headPt },
-      properties: { color: rt.color, bearing: headBearing, name: rt.name, isHead: 1 }
+      properties: { color: rt.color, bearing: headBearing, name: rt.name, isHead: 1, active: stillMarching || t >= 0.995 ? 1 : 0 }
     });
 
-    // 2) 沿弧线中段方向小箭头（仿傅乐成《中国通史》战史图谱，暂停在全图时仍清晰标示行军方向）
+    // 2) 沿弧线中段方向小箭头（活跃路线高亮，已完成路线柔和退隐）
     const midMarks = [0.28, 0.56, 0.8];
     for (const frac of midMarks) {
       const d = rt.totalDist * frac;
@@ -1212,20 +1288,31 @@ function renderMarchAt(progress, opts = {}) {
         arrowPoints.push({
           type: 'Feature',
           geometry: { type: 'Point', coordinates: samp.pt },
-          properties: { color: rt.color, bearing: samp.bearing, name: rt.name, isHead: 0 }
+          properties: { color: rt.color, bearing: samp.bearing, name: rt.name, isHead: 0, active: stillMarching || t >= 0.995 ? 1 : 0 }
         });
       }
     }
 
-    // 3) 随军移动兵牌（仅在部队行军中、或整场推演的收尾阵地显示，避免多路兵牌在终点互相叠压挡字）
+    // 3) 随军移动全战棋子（脏检查避免每帧重复触发布局重算；向西朝左、向东朝右）
     if (badgeObj) {
-      const stillMarching = localT < 0.995;
       const keepAtFinish = t >= 0.995 && rIdx >= m.routes.length - 2;
-      if (m.showUnits && (stillMarching || keepAtFinish)) {
+      const visible = Boolean(m.showUnits && (stillMarching || keepAtFinish));
+      if (visible) {
         badgeObj.marker.setLngLat(headPt);
-        badgeObj.el.classList.remove('unit-hidden');
-        badgeObj.el.classList.toggle('unit-done', !stillMarching);
-      } else {
+        let faceLeft = badgeObj.faceLeft || false;
+        if (headBearing > 195 && headBearing < 345) faceLeft = true;
+        else if (headBearing > 15 && headBearing < 165) faceLeft = false;
+        const doneFlag = !stillMarching;
+        const uSig = `1|${doneFlag ? 1 : 0}|${faceLeft ? 1 : 0}`;
+        if (badgeObj.lastSig !== uSig) {
+          badgeObj.lastSig = uSig;
+          badgeObj.faceLeft = faceLeft;
+          badgeObj.el.classList.remove('unit-hidden');
+          badgeObj.el.classList.toggle('unit-done', doneFlag);
+          badgeObj.el.classList.toggle('face-left', faceLeft);
+        }
+      } else if (badgeObj.lastSig !== '0') {
+        badgeObj.lastSig = '0';
         badgeObj.el.classList.add('unit-hidden');
       }
     }
@@ -1266,31 +1353,34 @@ function renderMarchAt(progress, opts = {}) {
       }
     }
     const evType = String(ev.type || '').toLowerCase();
-    if (active && evType === 'siege' && ev.place) {
-      siegedPlaces.add(ev.place);
-    }
-    if (active && evType === 'capture' && ev.place) {
-      capturedMap.set(ev.place, { faction: ev.faction || '', color: ev.color || '#dc2626' });
+    if (m.mode !== 'story') {
+      if (active && evType === 'siege' && ev.place) {
+        siegedPlaces.add(ev.place);
+      }
+      if (active && evType === 'capture' && ev.place) {
+        capturedMap.set(ev.place, { faction: ev.faction || '', color: ev.color || '#dc2626' });
+      }
     }
   }
 
-  // 攻方主攻/奇袭路线攻克并越过敌方据点（如大散关、陈仓、好畤）时自动易主变阵营字头+变色
-  for (const rt of m.routes) {
-    if (t <= rt.start || !rt.faction) continue;
-    if (rt.styleInfo.kind !== 'main' && rt.styleInfo.kind !== 'flank') continue;
-    const localT = rt.end > rt.start ? Math.min(1, (t - rt.start) / (rt.end - rt.start)) : 1;
-    const targetDist = localT * rt.totalDist;
-    for (let idx = 0; idx < rt.stopNames.length; idx++) {
-      const nm = rt.stopNames[idx];
-      if (!nm) continue;
-      if (targetDist < rt.stopCumDist[idx] - rt.totalDist * 0.015) continue;
-      // 围城中且未发生显式 capture 的据点（如废丘）保持原守方阵营
-      if (siegedPlaces.has(nm) && !capturedMap.has(nm)) continue;
-      const meta = m.markersMeta.find((x) => x.name === nm);
-      if (meta && meta.origFaction && meta.origFaction !== rt.faction) {
-        const existing = capturedMap.get(nm);
-        if (!existing || !existing.faction) {
-          capturedMap.set(nm, { faction: rt.faction, color: (existing && existing.color) || rt.color });
+  // 攻方主攻/奇袭路线攻克并越过敌方据点（如大散关、陈仓、好畤）时自动易主变阵营字头+变色（非战争纪行模式跳过）
+  if (m.mode !== 'story') {
+    for (const rt of m.routes) {
+      if (t <= rt.start || !rt.faction) continue;
+      if (rt.styleInfo.kind !== 'main' && rt.styleInfo.kind !== 'flank') continue;
+      const localT = rt.end > rt.start ? Math.min(1, (t - rt.start) / (rt.end - rt.start)) : 1;
+      const targetDist = localT * rt.totalDist;
+      for (let idx = 0; idx < rt.stopNames.length; idx++) {
+        const nm = rt.stopNames[idx];
+        if (!nm) continue;
+        if (targetDist < rt.stopCumDist[idx] - rt.totalDist * 0.015) continue;
+        if (siegedPlaces.has(nm) && !capturedMap.has(nm)) continue;
+        const meta = m.markersMeta.find((x) => x.name === nm);
+        if (meta && meta.origFaction && meta.origFaction !== rt.faction) {
+          const existing = capturedMap.get(nm);
+          if (!existing || !existing.faction) {
+            capturedMap.set(nm, { faction: rt.faction, color: (existing && existing.color) || rt.color });
+          }
         }
       }
     }
@@ -1419,9 +1509,9 @@ function startMarchAnimation() {
       stopMarchAnimation();
       return;
     }
-    // 节流至 ~20fps（50ms）且用户拖动3D地图时暂停重算 GeoJSON，彻底告别播放卡顿
+    // 节流至 ~12fps（85ms）刷新 3D 地形贴地路线纹理，大幅降低 WebGL drape 重光栅化开销，同时保持拖动地图时暂停重算
     m.progress = next;
-    if (!state.isMoving && ts - m.lastRenderMs >= 50) {
+    if (!state.isMoving && ts - m.lastRenderMs >= 85) {
       m.lastRenderMs = ts;
       renderMarchAt(next);
     }
@@ -1433,6 +1523,9 @@ function startMarchAnimation() {
 function clearCustomOverlays() {
   stopMarchAnimation();
   state.march.active = false;
+  state.march.mode = 'battle';
+  state.march.currentPayload = null;
+  state.march.activeDemoId = '';
   state.march.routes = [];
   state.march.beats = [];
   state.march.events = [];
@@ -1932,6 +2025,8 @@ async function setHistoricalYear(rawYear) {
 async function applyCustomJson(payload) {
   if (!payload || typeof payload !== 'object') return;
   clearCustomOverlays();
+  state.march.mode = String(payload.mode || 'battle').toLowerCase() === 'story' ? 'story' : 'battle';
+  state.march.currentPayload = payload;
 
   if (payload.year !== undefined && payload.year !== null) {
     await setHistoricalYear(payload.year);
@@ -1966,6 +2061,7 @@ async function applyCustomJson(payload) {
       note: (typeof item === 'object' && item.note) || (base && base.note) || '',
       faction: (typeof item === 'object' && item.faction) || '',
       garrison: (typeof item === 'object' && item.garrison) || '',
+      piece: (typeof item === 'object' && item.piece) || '',
       color: (typeof item === 'object' && item.color) || '#d94336',
       lon,
       lat
@@ -1973,7 +2069,15 @@ async function applyCustomJson(payload) {
     resolvedMap.set(pObj.name, pObj);
     resolvedPlaces.push(pObj);
 
-    const el = createPinElement(pObj.name, pObj.color, { faction: pObj.faction, garrison: pObj.garrison, color: pObj.color });
+    const el = createPinElement(pObj.name, pObj.color, {
+      isCampaign: true,
+      faction: pObj.faction,
+      garrison: pObj.garrison,
+      role: pObj.role,
+      note: pObj.note,
+      piece: pObj.piece,
+      color: pObj.color
+    });
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       showDetailCard({
@@ -2050,6 +2154,7 @@ async function applyCustomJson(payload) {
         faction: r.faction || '',
         commander: r.commander || '',
         troops: r.troops || '',
+        unit: r.unit || '',
         note: r.note || '',
         styleInfo,
         color,
@@ -2160,12 +2265,12 @@ async function applyCustomJson(payload) {
           .sort((a, b) => a.t - b.t)
       : [];
 
-    // 创建随军移动兵牌（不同路线错开锚点方向，避免同城汇合时互相重叠）
+    // 创建随军移动全战棋子（全部脚底贴地，按路线序号轻微左右错位，城下对峙绝不盖死城楼）
     const badgeOffsets = [
-      { anchor: 'bottom-left', offset: [12, -10] },
-      { anchor: 'top-left', offset: [12, 10] },
-      { anchor: 'bottom-right', offset: [-12, -10] },
-      { anchor: 'top-right', offset: [-12, 10] }
+      { anchor: 'bottom', offset: [-26, 6] },
+      { anchor: 'bottom', offset: [26, 6] },
+      { anchor: 'bottom', offset: [-32, -10] },
+      { anchor: 'bottom', offset: [32, -10] }
     ];
     state.march.unitBadges = compiledRoutes.map((rt, idx) => {
       const el = createUnitBadgeElement(rt);
@@ -2185,7 +2290,7 @@ async function applyCustomJson(payload) {
     state.march.eventMarkers = compiledEvents.map((ev) => {
       const isDupCapture = String(ev.type || '').toLowerCase() === 'capture' && ev.place && clashPlaces.has(ev.place);
       if (isDupCapture) return null;
-      const el = createBattleEventElement(ev);
+      const el = createBattleEventElement(ev, state.march.mode);
       const marker = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 6] })
         .setLngLat([ev.lon, ev.lat])
         .addTo(state.map);
@@ -2228,7 +2333,11 @@ async function applyCustomJson(payload) {
       });
     }
 
-    document.getElementById('marchFrontlineToggle')?.classList.toggle('active', state.march.showFrontlines);
+    const flToggle = document.getElementById('marchFrontlineToggle');
+    if (flToggle) {
+      flToggle.classList.toggle('active', state.march.showFrontlines);
+      flToggle.classList.toggle('hidden', state.march.mode === 'story' && !compiledFrontlines.length);
+    }
     document.getElementById('marchUnitsToggle')?.classList.toggle('active', state.march.showUnits);
     document.getElementById('marchPlayer').classList.remove('hidden');
 
@@ -2255,12 +2364,15 @@ async function applyCustomJson(payload) {
     }
   }
 
-  if (payload.camera && Number.isFinite(payload.camera.lon) && Number.isFinite(payload.camera.lat)) {
+  const cam = payload.camera;
+  const camLon = cam && (Number.isFinite(cam.lon) ? cam.lon : Array.isArray(cam.center) ? Number(cam.center[0]) : NaN);
+  const camLat = cam && (Number.isFinite(cam.lat) ? cam.lat : Array.isArray(cam.center) ? Number(cam.center[1]) : NaN);
+  if (cam && Number.isFinite(camLon) && Number.isFinite(camLat)) {
     state.map.flyTo({
-      center: [payload.camera.lon, payload.camera.lat],
-      zoom: payload.camera.zoom ?? 7,
-      pitch: payload.camera.pitch ?? 50,
-      bearing: payload.camera.bearing ?? 0,
+      center: [camLon, camLat],
+      zoom: cam.zoom ?? 7,
+      pitch: cam.pitch ?? 50,
+      bearing: cam.bearing ?? 0,
       padding: getCameraPadding(),
       duration: 900
     });
@@ -3008,18 +3120,36 @@ function initMap() {
             'line-opacity': 0.28
           }
         },
+        // 活跃行军路线高亮外缘（无 line-blur 零模糊开销，既突出当前焦点又保证 3D 地形高帧率）
+        {
+          id: 'layer-custom-routes-glow',
+          type: 'line',
+          source: 'src-custom-routes',
+          filter: ['==', ['get', 'active'], 1],
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-color': ['coalesce', ['get', 'color'], '#ef4444'],
+            'line-width': [
+              'interpolate', ['linear'], ['zoom'],
+              4, ['match', ['get', 'lineStyle'], 'solid', 9.2, 'dashed', 7.4, 5.8],
+              9, ['match', ['get', 'lineStyle'], 'solid', 13.0, 'dashed', 10.5, 8.2]
+            ],
+            'line-opacity': 0.24
+          }
+        },
         {
           id: 'layer-custom-routes-casing',
           type: 'line',
           source: 'src-custom-routes',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
           paint: {
-            'line-color': 'rgba(10, 12, 16, 0.86)',
+            'line-color': 'rgba(10, 12, 16, 0.88)',
             'line-width': [
               'interpolate', ['linear'], ['zoom'],
-              4, ['match', ['get', 'lineStyle'], 'solid', 6.4, 'dashed', 5.2, 4.2],
-              9, ['match', ['get', 'lineStyle'], 'solid', 9.6, 'dashed', 7.8, 6.2]
-            ]
+              4, ['match', ['get', 'lineStyle'], 'solid', 6.8, 'dashed', 5.4, 4.2],
+              9, ['match', ['get', 'lineStyle'], 'solid', 10.0, 'dashed', 8.0, 6.2]
+            ],
+            'line-opacity': ['case', ['==', ['get', 'active'], 1], 0.92, 0.36]
           }
         },
         {
@@ -3030,8 +3160,12 @@ function initMap() {
           layout: { 'line-join': 'round', 'line-cap': 'round' },
           paint: {
             'line-color': ['coalesce', ['get', 'color'], '#ef4444'],
-            'line-width': ['interpolate', ['linear'], ['zoom'], 4, 3.8, 9, 5.8],
-            'line-opacity': 0.96
+            'line-width': [
+              'interpolate', ['linear'], ['zoom'],
+              4, ['case', ['==', ['get', 'active'], 1], 4.2, 2.8],
+              9, ['case', ['==', ['get', 'active'], 1], 6.2, 4.2]
+            ],
+            'line-opacity': ['case', ['==', ['get', 'active'], 1], 0.98, 0.44]
           }
         },
         {
@@ -3042,9 +3176,13 @@ function initMap() {
           layout: { 'line-join': 'round', 'line-cap': 'round' },
           paint: {
             'line-color': ['coalesce', ['get', 'color'], '#f59e0b'],
-            'line-width': ['interpolate', ['linear'], ['zoom'], 4, 3.0, 9, 4.6],
+            'line-width': [
+              'interpolate', ['linear'], ['zoom'],
+              4, ['case', ['==', ['get', 'active'], 1], 3.4, 2.4],
+              9, ['case', ['==', ['get', 'active'], 1], 5.0, 3.5]
+            ],
             'line-dasharray': [2.8, 1.8],
-            'line-opacity': 0.95
+            'line-opacity': ['case', ['==', ['get', 'active'], 1], 0.96, 0.42]
           }
         },
         {
@@ -3055,9 +3193,9 @@ function initMap() {
           layout: { 'line-join': 'round', 'line-cap': 'round' },
           paint: {
             'line-color': ['coalesce', ['get', 'color'], '#94a3b8'],
-            'line-width': ['interpolate', ['linear'], ['zoom'], 4, 2.4, 9, 3.6],
+            'line-width': ['interpolate', ['linear'], ['zoom'], 4, 2.5, 9, 3.8],
             'line-dasharray': [1.3, 2.2],
-            'line-opacity': 0.78
+            'line-opacity': ['case', ['==', ['get', 'active'], 1], 0.86, 0.36]
           }
         },
         {
@@ -3068,8 +3206,8 @@ function initMap() {
             'icon-image': 'march-arrow',
             'icon-size': [
               'interpolate', ['linear'], ['zoom'],
-              4, ['case', ['==', ['get', 'isHead'], 1], 0.74, 0.44],
-              9, ['case', ['==', ['get', 'isHead'], 1], 1.06, 0.64]
+              4, ['case', ['==', ['get', 'isHead'], 1], 0.78, 0.46],
+              9, ['case', ['==', ['get', 'isHead'], 1], 1.1, 0.66]
             ],
             'icon-rotate': ['get', 'bearing'],
             'icon-rotation-alignment': 'map',
@@ -3079,7 +3217,8 @@ function initMap() {
           paint: {
             'icon-color': ['coalesce', ['get', 'color'], '#ef4444'],
             'icon-halo-color': '#0a0e14',
-            'icon-halo-width': 1.8
+            'icon-halo-width': 1.8,
+            'icon-opacity': ['case', ['==', ['get', 'active'], 1], 0.98, 0.48]
           }
         },
         // 古代行军测距尺线段与节点
@@ -3554,6 +3693,151 @@ function initMap() {
 // =========================================================================
 // 初始化加载历史图层（全链路容错：无江山/CHGIS/谭图/EPUB 时自动切换轻量 3D 体验模式）
 // =========================================================================
+function loadSavedCampaigns() {
+  try {
+    const raw = localStorage.getItem(BOOKMARK_STORAGE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveCurrentCampaignBookmark() {
+  const payload = state.march.currentPayload;
+  if (!payload) {
+    showToast('当前没有可收藏的推演');
+    return;
+  }
+  const title = payload.title || '未命名推演';
+  const saved = loadSavedCampaigns();
+  const id = `saved_${Date.now()}`;
+  const item = {
+    id,
+    era: '收藏',
+    book: payload.mode === 'story' ? '纪行' : '自定义',
+    mode: payload.mode || 'battle',
+    year: payload.year ?? state.currentYear,
+    title,
+    sub: `${formatYear(payload.year ?? state.currentYear)} · 本地收藏`,
+    payload
+  };
+  const dedup = saved.filter((x) => x.title !== title);
+  dedup.unshift(item);
+  try {
+    localStorage.setItem(BOOKMARK_STORAGE_KEY, JSON.stringify(dedup.slice(0, 30)));
+    renderGalleryList();
+    showToast(`已收藏「${title}」到我的收藏`);
+  } catch (err) {
+    showToast(`收藏失败（浏览器存储空间不足）：${err.message}`, 3500);
+  }
+}
+
+function exportCurrentCampaignJson() {
+  const payload = state.march.currentPayload;
+  if (!payload) {
+    showToast('当前没有可导出的推演');
+    return;
+  }
+  const safeName = String(payload.title || 'campaign').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 36);
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${safeName}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast(`已导出 ${safeName}.json`);
+}
+
+function renderGalleryList() {
+  const listEl = document.getElementById('galleryList');
+  if (!listEl) return;
+  const era = state.galleryEra || '全部';
+  const saved = loadSavedCampaigns();
+  const items =
+    era === '收藏'
+      ? saved
+      : era === '全部'
+        ? state.catalogItems
+        : state.catalogItems.filter((x) => x.era === era);
+
+  if (!items.length) {
+    listEl.innerHTML =
+      era === '收藏'
+        ? '<div class="gallery-empty">暂无收藏：载入任意战役后点播放条「☆ 收藏」即可存入这里</div>'
+        : '<div class="gallery-empty">暂无该时期条目</div>';
+    return;
+  }
+
+  listEl.innerHTML = items
+    .map((it) => {
+      const isAct = state.march.activeDemoId === it.id;
+      const badgeCls = it.mode === 'story' ? 'gallery-badge is-story' : 'gallery-badge';
+      const badgeTxt = it.mode === 'story' ? '纪行' : it.book || '战史';
+      return `
+        <div class="gallery-card${isAct ? ' active' : ''}" data-id="${it.id}" data-saved="${era === '收藏' ? '1' : '0'}">
+          <div class="gallery-card-main">
+            <div class="gallery-card-title">${it.title}</div>
+            <div class="gallery-card-sub">${it.sub || ''}</div>
+          </div>
+          <span class="${badgeCls}">${badgeTxt}</span>
+          ${era === '收藏' ? `<button type="button" class="gallery-del-btn" data-del="${it.id}" title="删除收藏">✕</button>` : ''}
+        </div>`;
+    })
+    .join('');
+
+  listEl.querySelectorAll('.gallery-card').forEach((card) => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.gallery-del-btn')) return;
+      const id = card.dataset.id;
+      if (card.dataset.saved === '1') {
+        const hit = loadSavedCampaigns().find((x) => x.id === id);
+        if (hit && hit.payload) {
+          applyCustomJson(hit.payload).then(() => {
+            state.march.activeDemoId = id;
+            renderGalleryList();
+          });
+          showToast(`已载入收藏：${hit.title}`);
+        }
+      } else {
+        loadDemoCampaign(id);
+      }
+    });
+  });
+
+  listEl.querySelectorAll('.gallery-del-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const delId = btn.dataset.del;
+      const next = loadSavedCampaigns().filter((x) => x.id !== delId);
+      localStorage.setItem(BOOKMARK_STORAGE_KEY, JSON.stringify(next));
+      renderGalleryList();
+      showToast('已移除收藏');
+    });
+  });
+}
+
+async function initCampaignGallery() {
+  try {
+    const resp = await fetch(CATALOG_URL);
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data && Array.isArray(data.items)) {
+        state.catalogItems = data.items;
+        for (const it of data.items) {
+          if (it.id && it.file) DEMO_CAMPAIGNS[it.id] = it.file;
+        }
+      }
+    }
+  } catch (_) {
+    // 兜底保留内置 DEMO_CAMPAIGNS
+  }
+  renderGalleryList();
+}
+
 async function loadDemoCampaign(demoKey) {
   const url = DEMO_CAMPAIGNS[demoKey];
   if (!url) return;
@@ -3562,9 +3846,11 @@ async function loadDemoCampaign(demoKey) {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const parsed = await resp.json();
     await applyCustomJson(parsed);
-    showToast(`已载入示例战役：${parsed.title || demoKey}`);
+    state.march.activeDemoId = demoKey;
+    renderGalleryList();
+    showToast(`已载入：${parsed.title || demoKey}`);
   } catch (err) {
-    showToast(`示例战役加载失败：${err.message}`, 3500);
+    showToast(`示例加载失败：${err.message}`, 3500);
   }
 }
 
@@ -3647,6 +3933,16 @@ async function bootstrapAtlasData() {
     }
     if (mtnRdResp && mtnRdResp.ok) {
       state.rawMtnRoads = await mtnRdResp.json();
+      const thResp = await safeFetch('../data/roads/teahorse_routes.geojson');
+      if (thResp && thResp.ok) {
+        const thData = await thResp.json();
+        if (thData && Array.isArray(thData.features) && thData.features.length) {
+          state.rawMtnRoads = {
+            type: 'FeatureCollection',
+            features: [...state.rawMtnRoads.features, ...thData.features]
+          };
+        }
+      }
       state.map.getSource('src-mtn-roads').setData(state.rawMtnRoads);
     }
 
@@ -3683,6 +3979,7 @@ async function bootstrapAtlasData() {
       document.getElementById('layerStats').textContent = `20 山道 · ${state.rawLandmarks.features.length} 雄关`;
     }
 
+    await initCampaignGallery();
     const demoParam = params.get('demo');
     if (demoParam && DEMO_CAMPAIGNS[demoParam]) {
       await loadDemoCampaign(demoParam);
@@ -3911,12 +4208,20 @@ function bindUI() {
     syncTerrain();
   });
 
-  // JSON 标绘与 Ctrl+V + 示例战役载入 + 提示词复制
-  document.querySelectorAll('.demo-chip').forEach((btn) => {
-    btn.addEventListener('click', () => loadDemoCampaign(btn.dataset.demo));
+  // 战史图库时代标签切换 + 收藏/导出 + JSON 标绘
+  document.querySelectorAll('#galleryTabs .gallery-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.galleryEra = btn.dataset.era || '全部';
+      document.querySelectorAll('#galleryTabs .gallery-tab').forEach((b) => b.classList.toggle('active', b === btn));
+      renderGalleryList();
+    });
   });
+  document.getElementById('marchSaveBtn')?.addEventListener('click', saveCurrentCampaignBookmark);
+  document.getElementById('marchExportBtn')?.addEventListener('click', exportCurrentCampaignJson);
   document.getElementById('execJsonBtn').addEventListener('click', () => {
+    state.march.activeDemoId = '';
     parseAndRunJson(document.getElementById('jsonInput').value);
+    renderGalleryList();
   });
   document.getElementById('copyPromptBtn').addEventListener('click', async () => {
     const promptText = `你是一位严谨、自然健谈的中国历史与历史地理伴读。回答问题时不用套死板模板，按我的提问自然展开即可，但请严格遵守以下底线：

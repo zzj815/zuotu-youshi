@@ -575,6 +575,131 @@ input[type="range"]::-webkit-slider-thumb {
   color: var(--paper);
 }
 
+/* 经典战史与纪行图库浏览器 */
+.gallery-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.gallery-tab {
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(226, 194, 133, 0.24);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.gallery-tab:hover {
+  border-color: rgba(226, 194, 133, 0.55);
+  color: var(--paper);
+}
+
+.gallery-tab.active {
+  background: rgba(181, 69, 47, 0.36);
+  border-color: rgba(226, 194, 133, 0.85);
+  color: #fef08a;
+  font-weight: 700;
+}
+
+.gallery-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 210px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+  padding-right: 2px;
+}
+
+.gallery-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(226, 194, 133, 0.18);
+  background: rgba(255, 255, 255, 0.035);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.gallery-card:hover {
+  border-color: rgba(226, 194, 133, 0.62);
+  background: rgba(226, 194, 133, 0.11);
+}
+
+.gallery-card.active {
+  border-color: #fde047;
+  background: rgba(181, 69, 47, 0.24);
+}
+
+.gallery-card-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.gallery-card-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--paper);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gallery-card-sub {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.gallery-badge {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  background: rgba(181, 69, 47, 0.28);
+  border: 1px solid rgba(226, 194, 133, 0.35);
+  color: #fde68a;
+}
+
+.gallery-badge.is-story {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+
+.gallery-del-btn {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.gallery-del-btn:hover {
+  color: #f87171;
+}
+
+.gallery-empty {
+  padding: 14px 8px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
 textarea {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
@@ -853,16 +978,16 @@ textarea {
   border: 2px solid var(--paper);
 }
 
-/* 途经节点三态：未到变淡、当前抵达脉冲高亮、已过清晰显示（仅作用于 .pin-inner，不干扰 MapLibre 定位） */
+/* 途经节点三态：未到略淡、当前抵达轻微高亮、已过清晰显示（仅作用于 .pin-inner，绝不干扰 MapLibre 定位） */
 .pin-marker.pin-dim .pin-inner {
-  opacity: 0.45;
+  opacity: 0.76;
 }
 .pin-marker.pin-active {
   z-index: 25;
 }
 .pin-marker.pin-active .pin-inner {
   opacity: 1;
-  transform: scale(1.1);
+  transform: scale(1.08);
 }
 .pin-marker.pin-active .pin-tag {
   border-color: #fde047;
@@ -871,6 +996,222 @@ textarea {
 }
 .pin-marker.pin-passed .pin-inner {
   opacity: 0.96;
+}
+
+/* =========================================================================
+   全战 2.5D 微缩棋子（城楼 / 石砌雄关 / 骑将 / 步卒方阵 + 动态阵营帅旗）
+   严格规范：严禁在 Marker 根节点 (.pin-marker / .unit-badge) 写 position:relative 或 transform
+   ========================================================================= */
+.tw-city-marker {
+  z-index: 18;
+}
+.tw-city-marker:hover,
+.tw-unit-marker:hover {
+  z-index: 36 !important;
+}
+
+.tw-piece-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  contain: layout style;
+  transition: opacity 0.18s ease;
+}
+
+.tw-base-ring {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%) scaleY(0.4);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2.5px solid var(--f-color, #e2c285);
+  background: rgba(8, 12, 18, 0.42);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.tw-unit-ring {
+  width: 44px;
+  height: 44px;
+  border-color: var(--u-color, #ef4444);
+  background: rgba(8, 12, 18, 0.48);
+}
+
+.tw-model-wrap {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 50px;
+  z-index: 2;
+}
+
+.tw-unit-wrap {
+  height: 58px;
+}
+
+.tw-piece-img {
+  height: 48px;
+  width: auto;
+  display: block;
+  pointer-events: none;
+}
+
+.tw-city-marker.piece-capital .tw-piece-img {
+  height: 54px;
+}
+
+.tw-city-marker.piece-pass .tw-piece-img,
+.tw-city-marker.piece-camp .tw-piece-img {
+  height: 46px;
+}
+
+.tw-unit-img {
+  height: 54px;
+}
+
+.tw-unit-marker.unit-piece-ship .tw-unit-img {
+  height: 56px;
+}
+
+.tw-unit-marker.unit-piece-cavalry .tw-unit-img {
+  height: 52px;
+}
+
+.tw-unit-marker.unit-feint .tw-unit-img {
+  opacity: 0.84;
+  height: 50px;
+}
+
+.tw-unit-marker.unit-retreat .tw-unit-img {
+  opacity: 0.82;
+  height: 48px;
+}
+
+.tw-unit-marker.face-left .tw-unit-img {
+  transform: scaleX(-1);
+}
+
+.tw-flag {
+  position: absolute;
+  top: -12px;
+  right: -4px;
+  display: inline-flex;
+  align-items: flex-start;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.tw-unit-flag {
+  top: -10px;
+  right: -6px;
+}
+
+.tw-unit-marker.unit-retreat .tw-unit-flag {
+  transform: rotate(-14deg);
+}
+
+.tw-flag-pole {
+  width: 2px;
+  height: 22px;
+  background: #d6b478;
+  border-radius: 2px;
+}
+
+.tw-flag-cloth {
+  margin-left: -1px;
+  padding: 1px 6px 1px 5px;
+  min-width: 17px;
+  background: var(--f-color, #ef4444);
+  border: 1px solid rgba(254, 240, 138, 0.86);
+  border-left: none;
+  border-radius: 0 4px 4px 0;
+  color: #fffaf0;
+  font-family: "Noto Serif SC", "Songti SC", serif;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.tw-unit-flag .tw-flag-cloth {
+  background: var(--u-color, #ef4444);
+}
+
+/* 城池易主时：城头帅旗 + 脚下底座光环 + 名签边框全部同步翻色 */
+.tw-city-marker.pin-captured .tw-flag-cloth {
+  background: var(--cap-color, #dc2626);
+}
+
+.tw-city-marker.pin-captured .tw-base-ring {
+  border-color: var(--cap-color, #dc2626);
+}
+
+.tw-city-marker.pin-captured .tw-mini-name {
+  border-color: var(--cap-color, #dc2626);
+  color: #fef08a;
+}
+
+.tw-city-marker.pin-active .tw-mini-name {
+  border-color: #fde047;
+  color: #fef08a;
+}
+
+.tw-mini-name {
+  margin-top: -3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(10, 14, 20, 0.84);
+  border: 1px solid var(--f-color, rgba(226, 194, 133, 0.72));
+  color: #fff8eb;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  z-index: 5;
+}
+
+.tw-unit-name {
+  background: rgba(10, 14, 20, 0.88);
+  border-color: var(--u-color, #ef4444);
+  color: #fef08a;
+  font-size: 10.5px;
+}
+
+/* 平时隐藏驻军与兵力详情，悬停棋子时柔和浮现，彻底清场去乱 */
+.tw-hover-tip {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 50%;
+  transform: translate(-50%, 4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  background: rgba(10, 15, 24, 0.96);
+  border: 1px solid rgba(226, 194, 133, 0.58);
+  border-radius: 8px;
+  padding: 5px 9px;
+  width: max-content;
+  max-width: 195px;
+  font-size: 11px;
+  line-height: 1.42;
+  color: #e2e8f0;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.78);
+  z-index: 45;
+}
+
+.tw-hover-tip strong {
+  display: block;
+  color: var(--gold);
+  margin-bottom: 1px;
+}
+
+.tw-city-marker:hover .tw-hover-tip,
+.tw-unit-marker:hover .tw-hover-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 /* 底部按需动态行军推演条 */
@@ -1048,22 +1389,11 @@ body.panel-collapsed #marchPlayer {
   text-align: right;
 }
 
-/* 随军移动兵牌（根节点留给 MapLibre 绝对定位，所有动画/显隐作用于 .unit-badge-inner） */
+/* 随军移动全战棋子（根节点留给 MapLibre 绝对定位，所有动画/显隐作用于 .unit-badge-inner） */
 .unit-badge {
   cursor: pointer;
   user-select: none;
   z-index: 26;
-}
-
-.unit-badge-inner {
-  display: inline-flex;
-  align-items: stretch;
-  border-radius: 6px;
-  overflow: hidden;
-  background: rgba(12, 16, 24, 0.94);
-  border: 1.5px solid var(--u-color, #ef4444);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.78);
-  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .unit-badge.unit-hidden {
@@ -1072,45 +1402,11 @@ body.panel-collapsed #marchPlayer {
 
 .unit-badge.unit-hidden .unit-badge-inner {
   opacity: 0;
-  transform: scale(0.85);
+  transform: scale(0.72);
 }
 
 .unit-badge.unit-done .unit-badge-inner {
-  opacity: 0.82;
-}
-
-.unit-faction {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  padding: 2px 5px;
-  background: var(--u-color, #ef4444);
-  color: #fffaf0;
-  font-family: "Noto Serif SC", "Songti SC", serif;
-  font-size: 11.5px;
-  font-weight: 800;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
-}
-
-.unit-body {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 2px 6px 2px 5px;
-  line-height: 1.15;
-}
-
-.unit-body strong {
-  font-size: 11px;
-  color: #f8f3e8;
-  white-space: nowrap;
-}
-
-.unit-body small {
-  font-size: 9px;
-  color: #e2c285;
-  white-space: nowrap;
+  opacity: 0.88;
 }
 
 /* 交战 / 围城 / 易主 / 伏击火攻 动态战局标识（根节点严禁设 position:relative 或 transform，保证严格锁死在战地坐标点！） */
@@ -1200,6 +1496,30 @@ body.march-paused .battle-pulse {
   font-weight: 700;
   white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+/* 战事落幕后自动收起大文字框只留紧凑徽章，鼠标悬停再展开，大幅减少同城遮挡 */
+.battle-event-marker.ev-settled .battle-label {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-3px);
+}
+
+.battle-event-marker.ev-settled:hover {
+  z-index: 38 !important;
+}
+
+.battle-event-marker.ev-settled:hover .battle-label {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.battle-event-marker.ev-settled .battle-badge {
+  width: 21px;
+  height: 21px;
+  font-size: 11px;
+  opacity: 0.9;
 }
 
 .pin-marker.pin-captured .pin-tag {

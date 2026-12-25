@@ -1,0 +1,35 @@
+{
+  "title": "破釜沉舟 · 巨鹿之战（前207年）",
+  "year": -207,
+  "summary": "秦将王离、章邯合兵四十万围赵王歇于巨鹿，楚上将军宋义滞留安阳四十六日不进。项羽帐中斩宋义夺军，率楚军北渡漳河破釜沉舟、九战绝秦甬道，大破王离并迫降章邯，秦帝国主力一战倾覆。",
+  "camera": { "lon": 115.6, "lat": 35.8, "zoom": 6.4, "pitch": 46, "bearing": -5 },
+  "places": [
+    { "name": "彭城", "modern": "今江苏徐州", "lon": 117.1877, "lat": 34.2696, "faction": "楚", "color": "#ef4444", "piece": "capital", "garrison": "楚怀王行都", "role": "楚军出发基地", "note": "楚怀王拜宋义为上将军、项羽为次将北上救赵" },
+    { "name": "安阳", "modern": "今山东曹县东南古安阳城（定陶西）", "lon": 115.5524, "lat": 35.0895, "faction": "楚", "color": "#ef4444", "piece": "camp", "garrison": "宋义驻营四十六日", "role": "项羽斩宋义处", "note": "《史记·项羽本纪》：天寒大雨，宋义饮酒高会不进，项羽晨朝即帐中斩宋义头" },
+    { "name": "漳南渡口", "modern": "今河北鸡泽/广平一带（古漳水南岸）", "lon": 114.9334, "lat": 36.8362, "faction": "楚", "color": "#ef4444", "piece": "pass", "role": "破釜沉舟渡河点", "note": "项羽悉引兵渡河，皆沉船、破釜甑、烧庐舍，持三日粮示士卒必死" },
+    { "name": "巨鹿", "modern": "今河北平乡西南", "lon": 114.9127, "lat": 36.9821, "faction": "赵", "color": "#f59e0b", "piece": "city", "garrison": "张耳·陈余赵军", "role": "被围赵城", "note": "王离二十万长城军重围巨鹿，诸侯援军十余壁莫敢纵兵" },
+    { "name": "棘原大营", "modern": "今河北平乡南棘原（漳水南）", "lon": 114.78, "lat": 36.88, "faction": "秦", "color": "#38bdf8", "piece": "camp", "garrison": "章邯20万甬道大营", "role": "秦军补给主营", "note": "章邯筑甬道为王离输粟；项羽渡河先绝其甬道，九战大破秦军" },
+    { "name": "邯郸", "modern": "今河北邯郸", "lon": 114.5167, "lat": 36.591, "faction": "秦", "color": "#38bdf8", "piece": "city", "garrison": "章邯前哨基地", "role": "秦军后方枢纽", "note": "章邯破邯郸后北逼巨鹿，败后退守棘原终降项羽" }
+  ],
+  "frontlines": [
+    { "name": "章邯棘原—巨鹿秦军甬道线", "color": "#38bdf8", "breachAt": 0.72, "points": ["邯郸", "棘原大营", "巨鹿"] }
+  ],
+  "routes": [
+    { "name": "秦军北围巨鹿与章邯筑甬道", "faction": "秦", "commander": "王离·章邯", "troops": "秦主力与长城军40万", "style": "main", "unit": "general", "snapRoad": false, "curve": -0.06, "color": "#38bdf8", "start": 0.04, "end": 0.28, "stops": ["邯郸", "棘原大营", "巨鹿"] },
+    { "name": "楚军北上滞留安阳·项羽斩宋义夺帅", "faction": "楚", "commander": "宋义·项羽", "troops": "5万楚军救赵", "style": "flank", "unit": "infantry", "snapRoad": false, "curve": 0.06, "color": "#f97316", "start": 0.14, "end": 0.44, "stops": ["彭城", "安阳"] },
+    { "name": "项羽渡漳河破釜沉舟直扑巨鹿", "faction": "楚", "commander": "项羽", "troops": "楚军死战精锐", "style": "main", "unit": "general", "snapRoad": false, "curve": 0.08, "color": "#ef4444", "start": 0.46, "end": 0.80, "stops": ["安阳", "漳南渡口", "棘原大营", "巨鹿"] },
+    { "name": "章邯甬道绝·被迫南退降楚", "faction": "秦", "commander": "章邯", "troops": "秦军20万退保", "style": "retreat", "unit": "infantry", "snapRoad": false, "curve": -0.08, "color": "#60a5fa", "start": 0.80, "end": 0.96, "stops": ["棘原大营", "邯郸"] }
+  ],
+  "events": [
+    { "t": 0.26, "type": "siege", "place": "巨鹿", "faction": "秦", "title": "王离围巨鹿", "date": "前207年冬", "detail": "王离围巨鹿，章邯军其南筑甬道输粟；诸侯援军皆作壁上观。", "color": "#38bdf8" },
+    { "t": 0.44, "type": "ambush", "place": "安阳", "faction": "楚", "title": "项羽斩宋义", "date": "前207年十一月", "detail": "《史记·项羽本纪》：宋义留安阳四十六日不进，项羽斩宋义代为假上将军，威震楚国。", "color": "#f97316" },
+    { "t": 0.72, "type": "clash", "place": "巨鹿", "faction": "楚", "title": "破釜沉舟·九战破秦", "date": "前207年十二月", "detail": "楚军以一当十，呼声动天，九战绝秦甬道，杀苏角、虏王离，诸侯皆膝行而前。", "color": "#ef4444" },
+    { "t": 0.78, "type": "capture", "place": "巨鹿", "faction": "楚", "title": "巨鹿解围·项羽称霸诸侯", "date": "前207年冬", "detail": "巨鹿解围，诸侯军皆属项羽为诸侯上将军；数月后章邯率二十万秦军降楚。", "color": "#dc2626" }
+  ],
+  "beats": [
+    { "t": 0.04, "date": "前207年冬", "label": "第一幕", "title": "秦军合围巨鹿，诸侯作壁上观", "detail": "王离率长城军猛攻巨鹿，章邯屯棘原筑甬道输粮，各路诸侯震慑秦军威势不敢出战。" },
+    { "t": 0.36, "date": "前207年十一月", "label": "第二幕", "title": "安阳斩宋义，项羽夺帅印", "detail": "上将军宋义滞留安阳四十六日坐观秦赵相斗，项羽断然斩宋义夺军北进。" },
+    { "t": 0.56, "date": "前207年十二月", "label": "第三幕", "title": "渡漳破釜沉舟，持三日粮死战", "detail": "项羽遣英布先渡绝秦甬道，自率主力渡漳河沉船破釜、烧毁庐舍，绝士卒退路。" },
+    { "t": 0.74, "date": "前207年末", "label": "第四幕", "title": "九战大破王离，秦帝国脊梁折断", "detail": "楚军九战大破秦军主力，虏王离、逼退章邯，项羽成为天下诸侯霸主，间接为刘邦入关铺平道路。" }
+  ]
+}

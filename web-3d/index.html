@@ -198,19 +198,22 @@
         </div>
       </section>
 
-      <!-- 5. 可选：折叠式 JSON 标绘入口 -->
-      <details class="panel-section json-details">
+      <!-- 5. 经典战史与纪行图库（15场考据级推演 + 个人收藏 + JSON 标绘） -->
+      <details class="panel-section json-details" id="galleryDetails">
         <summary>
-          <span>自定义标点 / 行军推演 JSON（可选）</span>
+          <span>经典战史图库（15场）与 JSON 推演</span>
         </summary>
         <div class="json-body">
-          <div class="demo-chip-row">
-            <span class="demo-chip-label">示例：</span>
-            <button type="button" class="demo-chip" data-demo="chencang">暗度陈仓</button>
-            <button type="button" class="demo-chip" data-demo="anshi">安史反攻</button>
-            <button type="button" class="demo-chip" data-demo="guandu">官渡之战</button>
+          <div class="gallery-tabs" id="galleryTabs">
+            <button type="button" class="gallery-tab active" data-era="全部">全部</button>
+            <button type="button" class="gallery-tab" data-era="春秋战国">春秋战国</button>
+            <button type="button" class="gallery-tab" data-era="秦汉">秦汉</button>
+            <button type="button" class="gallery-tab" data-era="三国两晋">三国两晋</button>
+            <button type="button" class="gallery-tab" data-era="大唐">大唐</button>
+            <button type="button" class="gallery-tab" data-era="收藏">我的收藏</button>
           </div>
-          <textarea id="jsonInput" rows="3" placeholder="可粘贴 AI 生成的战役/路线 JSON，或在页面任意处按 Ctrl+V 直接开启动态行军推演..."></textarea>
+          <div id="galleryList" class="gallery-list custom-scroll"></div>
+          <textarea id="jsonInput" rows="3" placeholder="可粘贴 AI 生成的战役/纪行 JSON，或在页面任意处按 Ctrl+V 直接开启动态推演..."></textarea>
           <div class="btn-row">
             <button id="execJsonBtn" class="btn-cinnabar flex-1">载入推演</button>
             <button id="copyPromptBtn" class="btn-gold">复制提示词</button>
@@ -312,8 +315,10 @@
     <div class="march-top">
       <div id="marchLegend" class="march-legend"></div>
       <div class="march-top-right">
+        <button id="marchSaveBtn" class="btn-subtle btn-xs" title="将当前推演收藏到本地「我的收藏」">☆ 收藏</button>
+        <button id="marchExportBtn" class="btn-subtle btn-xs" title="导出当前推演 JSON 文件">↓ JSON</button>
         <button id="marchFrontlineToggle" class="btn-subtle btn-xs active" title="显示 / 隐藏阵营防线与驻防标识">防线</button>
-        <button id="marchUnitsToggle" class="btn-subtle btn-xs active" title="显示 / 隐藏随军将旗兵牌">兵牌</button>
+        <button id="marchUnitsToggle" class="btn-subtle btn-xs active" title="显示 / 隐藏随军全战棋子">棋子</button>
         <button id="marchCloseBtn" class="icon-btn" title="清空路线并关闭推演条">✕</button>
       </div>
     </div>

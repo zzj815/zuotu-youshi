@@ -1,0 +1,38 @@
+{
+  "title": "火烧赤壁 · 赤壁之战（208年）",
+  "year": 208,
+  "summary": "曹操挟平定北方之威南下夺取荆州江陵，顺江东逼孙刘联军；周瑜、刘备水陆合兵于夏口樊口逆流西上赤壁，借东南风施黄盖诈降火船焚烧乌林曹军连船水寨，奠定三国鼎立雏形。",
+  "camera": { "lon": 113.8, "lat": 30.8, "zoom": 6.4, "pitch": 46, "bearing": -5 },
+  "places": [
+    { "name": "许昌", "modern": "今河南许昌", "lon": 113.851, "lat": 34.041, "faction": "曹", "color": "#38bdf8", "piece": "capital", "garrison": "曹魏中枢", "role": "曹操大本营", "note": "建安十三年七月曹操自许南征刘表" },
+    { "name": "襄阳", "modern": "今湖北襄阳", "lon": 112.1587, "lat": 32.0265, "faction": "曹", "color": "#38bdf8", "piece": "city", "garrison": "刘琮举州降曹", "role": "荆州北大门", "note": "刘表病卒，刘琮降曹，曹操不战而得襄阳" },
+    { "name": "当阳", "modern": "今湖北当阳（长坂坡）", "lon": 112.1875, "lat": 30.951, "faction": "曹", "color": "#38bdf8", "piece": "pass", "role": "虎豹骑追击点", "note": "曹操遣五千精骑一日一夜追三百余里及刘备于当阳长坂" },
+    { "name": "江陵", "modern": "今湖北荆州江陵", "lon": 112.1908, "lat": 30.3504, "faction": "曹", "color": "#38bdf8", "piece": "city", "garrison": "曹军荆州水师基地", "role": "长江中游重镇", "note": "曹操尽得荆州水军舟船，率大军顺江东下" },
+    { "name": "乌林水寨", "modern": "今湖北洪湖乌林（长江北岸）", "lon": 113.56, "lat": 29.93, "faction": "曹", "color": "#38bdf8", "piece": "camp", "garrison": "曹操连船水陆大营", "role": "曹军前线水寨", "note": "曹军初战不利引次江北乌林，以铁索连舟，终遭火攻焚毁" },
+    { "name": "赤壁", "modern": "今湖北赤壁西北长江南岸", "lon": 113.626, "lat": 29.874, "faction": "孙刘", "color": "#ef4444", "piece": "pass", "garrison": "周瑜·刘备联军水寨", "role": "决战江岸", "note": "与江北乌林隔江对峙，周瑜、黄盖借东南风放火烧船" },
+    { "name": "夏口", "modern": "今湖北武汉汉口/武昌", "lon": 114.311, "lat": 30.591, "faction": "孙刘", "color": "#ef4444", "piece": "city", "garrison": "刘备·刘琦联军", "role": "联军会师枢纽", "note": "刘备败走长坂后退保夏口、樊口，诸葛亮出使东吴促成孙刘结盟" },
+    { "name": "柴桑", "modern": "今江西九江西南", "lon": 115.9437, "lat": 29.6416, "faction": "孙刘", "color": "#ef4444", "piece": "city", "garrison": "孙权江防大本营", "role": "东吴前线指挥部", "note": "孙权断案决计抗曹，命周瑜、程普统三万水师西上御敌" }
+  ],
+  "frontlines": [
+    { "name": "长江赤壁—乌林江防对峙线", "color": "#ef4444", "breachAt": 0.76, "points": [[113.35, 29.82], "赤壁", [113.92, 30.08]] }
+  ],
+  "routes": [
+    { "name": "曹操陆路南下夺襄阳·追破当阳取江陵", "faction": "曹", "commander": "曹操", "troops": "曹军主力与虎豹骑", "style": "main", "unit": "general", "snapRoad": true, "color": "#38bdf8", "start": 0.04, "end": 0.34, "stops": ["许昌", "襄阳", "当阳", "江陵"] },
+    { "name": "曹操水陆并进顺江东逼乌林", "faction": "曹", "commander": "曹操水师", "troops": "荆州水军楼船", "style": "main", "unit": "ship", "snapRoad": false, "curve": -0.08, "color": "#0ea5e9", "start": 0.34, "end": 0.56, "stops": ["江陵", "乌林水寨"] },
+    { "name": "周瑜统东吴三万楼船水师西上赤壁", "faction": "孙刘", "commander": "周瑜·程普", "troops": "3万东吴水师", "style": "main", "unit": "ship", "snapRoad": false, "curve": 0.08, "color": "#ef4444", "start": 0.24, "end": 0.58, "stops": ["柴桑", "夏口", "赤壁"] },
+    { "name": "黄盖蒙冲斗舰诈降火攻乌林", "faction": "孙刘", "commander": "黄盖", "troops": "火船先锋水师", "style": "flank", "unit": "ship", "snapRoad": false, "curve": 0.14, "color": "#f97316", "start": 0.62, "end": 0.74, "stops": ["赤壁", "乌林水寨"] },
+    { "name": "曹操焚舟走华容道败退江陵北归", "faction": "曹", "commander": "曹操残部", "troops": "残军北撤", "style": "retreat", "unit": "infantry", "snapRoad": false, "curve": 0.12, "color": "#60a5fa", "start": 0.76, "end": 0.98, "stops": ["乌林水寨", "江陵", "襄阳"] }
+  ],
+  "events": [
+    { "t": 0.22, "type": "clash", "place": "当阳", "faction": "曹", "title": "长坂坡追击", "date": "208年秋", "detail": "曹纯虎豹骑急追三百里大破刘备，刘备南奔夏口与刘琦合兵。", "color": "#38bdf8" },
+    { "t": 0.56, "type": "clash", "place": "赤壁", "faction": "孙刘", "title": "赤壁初战·曹军退江北", "date": "208年十一月", "detail": "曹军远来疲惫兼染疾疫，初一交战即不利，退保江北乌林，与南岸周瑜隔江对峙。", "color": "#ef4444" },
+    { "t": 0.74, "type": "fire", "place": "乌林水寨", "faction": "孙刘", "title": "火烧乌林·大破曹军", "date": "208年十一月", "detail": "黄盖率十艘满载薪草膏油的蒙冲斗舰诈降，距曹营二里同时发火，烈风猛火尽焚连船与岸上营落。", "color": "#f97316" },
+    { "t": 0.78, "type": "capture", "place": "乌林水寨", "faction": "孙刘", "title": "曹军大溃·华容北撤", "date": "208年冬", "detail": "联军水陆齐进追击，曹操自焚余船沿泥泞华容道狼狈撤回江陵北返，三国鼎立大势由此奠定。", "color": "#dc2626" }
+  ],
+  "beats": [
+    { "t": 0.04, "date": "208年七–九月", "label": "第一幕", "title": "曹操南下取荆州，虎豹骑破长坂", "detail": "刘琮举荆州降曹，曹操急追刘备于当阳长坂、抢占江陵水军基地，顺江东逼。" },
+    { "t": 0.30, "date": "208年十月", "label": "第二幕", "title": "孙刘结盟，东吴水师溯江西上", "detail": "诸葛亮说服孙权、鲁肃力排众议，周瑜率三万楼船水师自柴桑会合刘备于夏口，西抵赤壁。" },
+    { "t": 0.56, "date": "208年十一月", "label": "第三幕", "title": "初战不利，曹军退保乌林连舟", "detail": "北方曹军不习水战又遭疫病，退次江北乌林将战船首尾相连，与赤壁南岸隔江对峙。" },
+    { "t": 0.72, "date": "208年冬", "label": "第四幕", "title": "东南风起火烧乌林，奠定三国鼎立", "detail": "黄盖诈降火船直冲曹营，烈火连营烧尽水寨，曹操败走华容道北归，再无力统一江南。" }
+  ]
+}

@@ -14,9 +14,11 @@
 ### ▶ 在线体验（无需安装）
 
 **[进入 3D 沙盘](https://zzj815.github.io/zuotu-youshi/web-3d/)** &nbsp;|&nbsp;
-**[暗度陈仓（前206年）](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=chencang)** &nbsp;|&nbsp;
-**[安史之乱大反攻（755–757年）](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=anshi)** &nbsp;|&nbsp;
-**[官渡之战（200年）](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=guandu)**
+**[暗度陈仓（前206）](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=chencang)** &nbsp;|&nbsp;
+**[火烧赤壁（208）](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=chibi)** &nbsp;|&nbsp;
+**[偷渡阴平（263）](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=yinping)** &nbsp;|&nbsp;
+**[安史大反攻（755）](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=anshi)** &nbsp;|&nbsp;
+**[重耳流亡（纪行）](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=chonger)**
 
 </div>
 
@@ -45,10 +47,10 @@
 ## 核心功能
 
 - **6 套历史 3D 地貌**：`青绿山水`、`自然地貌`、`复古羊皮`、`暗墨沙盘`（全零现代建筑），外加 `精装浮雕`（Esri Z13 晕渲 + 纯自然林地）与 `复古卫星`（近景看崖壁江湾专用）。
-- **粘贴即推演（`Ctrl+V`）**：
-  - **古道自动贴合**：内置 A\* 寻路，行军路线自动沿真实山谷古道推进，不直线穿山；
-  - **战史要素齐全**：主攻/奇袭/佯攻/撤退线型、阵营防线与破防联动、驻防盾牌、随军兵牌（可开关）、交战/围城/火攻/伏击及城池易主；
-  - **因果自动对齐**：按贴路真实里程自动校准接触交战与败退起跑时刻，未识别地名弹出提示。
+- **粘贴即推演（`Ctrl+V`）与全战风 2.5D 微缩模型**：
+  - **8 件原创中式微缩棋子（合计 63 KB）**：帝都大殿、夯土城楼、石砌雄关、军营大寨、执戈骑将、疾驰轻骑、重盾步卒、汉唐楼船水师——自动按城池等级与兵种分型，随行军方向左右转向，破城易主时城头帅旗同步换色换字；
+  - **古道自动贴合与主次聚焦**：内置 26 条核心山道/茶马/丝路/水战走廊与 A\* 寻路；当前活跃路线高亮外缘、已完成路线自动退隐，彻底告别多路交错杂乱；
+  - **内置 15 场考据级图库**：按时代收录《史记》《资治通鉴》经典战役（桂陵、长平、巨鹿、陈仓、井陉、漠北、官渡、赤壁、街亭、阴平、淝水、安史、雪夜入蔡州）与非战争纪行（重耳流亡、张骞通西域），支持一键收藏与导出 JSON。
 - **实用伴读工具**：`WASD` / `Q/E` 漫游、**3D 地理画笔**（6 色自由线 / 箭头线 / 虚实粗细，直接贴合 3D 地形表面不飘移，`Ctrl+Z` 撤销）、古代行军测距尺（公里 / 华里 / 步骑天数）、可选本地高清历史地图集并排对照窗（滚轮 600% 缩放）。
 - **零依赖本地 MCP (`history-kb`)**：7 个工具覆盖原典检索（《资治通鉴》全书 32,723 段支持精确年份过滤）、上下文阅读、**《史记》130 篇 /《通鉴》294 卷按篇提要（`get_chapter_outline`）**、**共和元年（前 841 年）至清末电子年表换算与同期列国对照（`lookup_chronology`）**、与前端 100% 同源的 5 级批量地名解析（`resolve_places`）、CHGIS 沿革查询与图集检索；附带非死板的 [AGENTS.md](./AGENTS.md) 伴读防幻觉规范。
 
@@ -64,15 +66,15 @@ cd zuotu-youshi
 python -m http.server 8090
 ```
 
-浏览器打开 `http://localhost:8090/web-3d/` 即可使用。展开左侧折叠区可一键载入 `examples/` 中的 3 场示例战役，或把任意战役 JSON 直接 **`Ctrl+V`** 贴进页面。
+浏览器打开 `http://localhost:8090/web-3d/` 即可使用。展开左侧「经典战史图库」可按时代一键播放 15 场《史记》《资治通鉴》推演，或把任意战役 JSON 直接 **`Ctrl+V`** 贴进页面。
 
 ### 2. 按需扩展完整数据（均在本地运行）
 
 | 能力模块 | 开箱默认 | 本地解锁方式 |
 | :--- | :---: | :--- |
-| 6 套 3D 山川、20 条核心山道、战史推演引擎 | ✅ | 直接可用（在线 Demo 亦支持） |
+| 6 套 3D 山川、26 条核心古道、8 件微缩模型、15 场经典图库 | ✅ | 直接可用（在线 Demo 亦支持） |
 | 239 期历代政权疆域 + 227 处精校雄关地标 | 可选 | 运行 `python tools-mcp/update_jiangshan.py`（一键拉取开源上游并自动重导出，需 Node.js 18+） |
-| CHGIS V6 15,738 古县治与 1820 古水系官道 | 可选 | 从 [Harvard Dataverse](https://dataverse.harvard.edu/dataverse/chgis_v6) 下载公开数据包，运行 `build_chgis.py` 与 `build_hydro_and_roads.py` |
+| CHGIS V6 15,738 古县治、1820 水系官道、集镇/明驿/茶马古道 | 可选 | 从 [Harvard Dataverse](https://dataverse.harvard.edu/dataverse/chgis_v6) 下载公开数据包，按需运行 `build_chgis.py`、`build_hydro_and_roads.py`、`build_chgis_extras.py` |
 | 本地《史记》《资治通鉴》原典按年检索 | 可选 | 将个人合法持有的 EPUB 放入 `classics/`，依次运行 `build_classics.py` 与 `add_tongjian_years.py` |
 | 本地高清历史地图集并排对照 | 可选 | 将自有 JPG 图幅放入 `tan-atlas/`，运行 `build_tan_atlas_index.py` |
 

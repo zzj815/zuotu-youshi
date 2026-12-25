@@ -15,8 +15,10 @@
 
 **[Open 3D Sandbox](https://zzj815.github.io/zuotu-youshi/web-3d/)** &nbsp;|&nbsp;
 **[Chencang Raid (206 BCE)](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=chencang)** &nbsp;|&nbsp;
-**[An Lushan Counterattack (755–757 CE)](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=anshi)** &nbsp;|&nbsp;
-**[Battle of Guandu (200 CE)](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=guandu)**
+**[Red Cliffs (208 CE)](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=chibi)** &nbsp;|&nbsp;
+**[Yinping Raid (263 CE)](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=yinping)** &nbsp;|&nbsp;
+**[An Lushan Counterattack (755 CE)](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=anshi)** &nbsp;|&nbsp;
+**[Chong'er's Exile (Story)](https://zzj815.github.io/zuotu-youshi/web-3d/?demo=chonger)**
 
 </div>
 
@@ -45,10 +47,10 @@ Reading physical editions of *Shiji* (`史记`) and *Zizhi Tongjian* (`资治通
 ## Highlights
 
 - **6 Historical Terrain Themes**: Four zero-building relief themes (`Blue-Green`, `Natural`, `Parchment`, `Dark Ink`), plus `Shaded Relief Pro` (Esri Z13 hillshade + natural landcover only) and `Vintage Satellite` (desaturated, glare-suppressed close-up terrain).
-- **Paste-to-Replay (`Ctrl+V`) Campaign Engine**:
-  - **A\* Ancient-Road Snapping**: Marching arrows follow real valley passes and imperial courier roads rather than straight lines across mountain ridges;
-  - **Rich Tactical Layer**: Main / flank / feint / retreat styles, breachable defensive frontlines (`breachAt`), garrison shields, toggleable moving unit badges, battle/siege/fire/capture events, and double-flip recaptures;
-  - **Auto Contact-Time Causality**: Synchronizes battle triggers, breaches, and enemy retreats to exact road-contact arrival times.
+- **Paste-to-Replay (`Ctrl+V`) & Total-War-Style 2.5D Figurines**:
+  - **8 Original Chinese Wargame Miniatures (63 KB total)**: Imperial palace capital, rammed-earth city gatehouse, stone mountain fortress pass, palisade military camp, mounted halberd general, light cavalry scout, shielded infantry, and multi-deck tower warship—auto-selected by settlement tier & unit type, auto-facing march direction, with dynamic faction banners that flip on capture;
+  - **26 Corridors & A\* Ancient-Road Snapping**: Includes Silk Road, Tea-Horse Roads, Qinling/Shu/Taihang mountain passes, and Yangtze river lanes; active routes glow prominently while completed trails dim into the background;
+  - **15 Built-in Classics Campaigns & Journeys**: Curated era-filtered gallery from *Shiji* & *Zizhi Tongjian* (Guiling, Changping, Julu, Chencang, Jingxing, Mobei, Guandu, Red Cliffs, Jieting, Yinping, Fei River, An Lushan, Caizhou Night Raid, plus non-combat story journeys for Duke Wen of Jin & Zhang Qian), with local bookmarks and JSON export.
 - **Built-in Reading Tools**: `WASD`/`Q`/`E` navigation, **3D Terrain Drawing Pen** (6 colors, freehand & arrow strokes anchored directly onto 3D relief, dashed/width controls, `Ctrl+Z` undo), historical march-distance ruler, and optional side-by-side high-res atlas viewer.
 - **Zero-Dependency MCP Server (`history-kb`)**: 7 tools including `search_classics` (with sexagenary-cycle verified paragraph-level year filtering across all 32,723 paragraphs of *Zizhi Tongjian*), `read_classic_passage`, `get_chapter_outline` (all 130 *Shiji* chapters by title & 294 *Tongjian* volumes), `lookup_chronology` (841 BCE–1911 CE regnal/era year converter & contemporaneous rulers), `resolve_places` (5-tier priority unified with the 3D frontend), `lookup_chgis_place`, and `lookup_tan_atlas`. Ships with a concise, non-rigid [AGENTS.md](./AGENTS.md).
 
@@ -70,9 +72,9 @@ Open `http://localhost:8090/web-3d/`, load any built-in sample from the collapsi
 
 | Module | Out of the Box | How to Unlock Locally |
 | :--- | :---: | :--- |
-| 6 3D terrain themes, 20 ancient mountain corridors & campaign replay | ✅ | Works immediately (also live on GitHub Pages) |
+| 6 3D terrain themes, 26 ancient corridors, 8 figurines & 15-campaign gallery | ✅ | Works immediately (also live on GitHub Pages) |
 | 239 dynastic boundary snapshots & 227 calibrated passes | Optional | Run `python tools-mcp/update_jiangshan.py` (auto-syncs [jiangshan-map](https://github.com/DeanChensj/jiangshan-map), requires Node.js 18+) |
-| CHGIS V6 (15,738 historical counties & 1820 rivers/roads) | Optional | Download from [Harvard Dataverse](https://dataverse.harvard.edu/dataverse/chgis_v6) and run `build_chgis.py` & `build_hydro_and_roads.py` |
+| CHGIS V6 (15,738 counties, 1820 hydro/roads, towns, Ming stations & Tea-Horse) | Optional | Download from [Harvard Dataverse](https://dataverse.harvard.edu/dataverse/chgis_v6) and run `build_chgis.py`, `build_hydro_and_roads.py` & `build_chgis_extras.py` |
 | Local *Shiji* & *Zizhi Tongjian* FTS5 search with year filter | Optional | Place your legally owned EPUBs in `classics/`, run `build_classics.py` & `add_tongjian_years.py` |
 | Side-by-side high-res historical atlas viewer | Optional | Place local JPG plates in `tan-atlas/` and run `build_tan_atlas_index.py` |
 

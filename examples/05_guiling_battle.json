@@ -1,0 +1,37 @@
+{
+  "title": "围魏救赵 · 桂陵之战（前354–前353年）",
+  "year": -353,
+  "summary": "魏军主力北渡古黄河苦攻邯郸，齐国田忌、孙膑避开邯郸正面，西进卡死大梁东北咽喉桂陵并遣轻车威逼梁郊，迫使庞涓弃重南返，在桂陵以逸待劳大破魏师。",
+  "camera": { "lon": 115.6, "lat": 35.65, "zoom": 6.6, "pitch": 46, "bearing": -8 },
+  "places": [
+    { "name": "大梁", "modern": "今河南开封", "lon": 114.351, "lat": 34.791, "faction": "魏", "color": "#38bdf8", "piece": "capital", "garrison": "老弱留守", "role": "魏国国都", "note": "魏惠王前364年迁都于此，主力北伐后防务空虚" },
+    { "name": "邯郸", "modern": "今河北邯郸", "lon": 114.491, "lat": 36.611, "faction": "赵", "color": "#f59e0b", "piece": "capital", "garrison": "赵都守军", "role": "被围赵都", "note": "据《资治通鉴》卷二，前354年被围，前353年十月城破降魏" },
+    { "name": "临淄", "modern": "今山东淄博临淄", "lon": 118.351, "lat": 36.821, "faction": "齐", "color": "#ef4444", "piece": "capital", "garrison": "齐军大本营", "role": "齐国国都", "note": "齐威王任田忌为将、孙膑为师发兵救赵" },
+    { "name": "东阿", "modern": "今山东阳谷东北阿城镇", "lon": 116.0467, "lat": 36.1605, "faction": "齐", "color": "#ef4444", "piece": "city", "role": "齐西境重镇", "note": "齐军西出过济水集结要冲" },
+    { "name": "定陶", "modern": "今山东定陶西北", "lon": 115.5524, "lat": 35.0895, "faction": "魏", "color": "#38bdf8", "piece": "city", "role": "中原东道枢纽", "note": "大梁以东交通咽喉" },
+    { "name": "邺", "modern": "今河北临漳西南邺镇", "lon": 114.412, "lat": 36.2724, "faction": "魏", "color": "#38bdf8", "piece": "city", "garrison": "魏北境重镇", "role": "北伐前进基地", "note": "大梁往返邯郸的太行东麓干道重镇" },
+    { "name": "白马", "modern": "今河南滑县东南白马墙", "lon": 114.7091, "lat": 35.5351, "faction": "魏", "color": "#38bdf8", "piece": "pass", "role": "古黄河津渡", "note": "战国古黄河渡口，魏军往返邯郸与大梁必经咽喉" },
+    { "name": "桂陵", "modern": "今河南长垣西北（谭图与《水经注》说）", "lon": 114.67, "lat": 35.2, "faction": "魏", "color": "#38bdf8", "piece": "camp", "garrison": "齐军预设伏击阵地", "role": "决战伏击地", "note": "距大梁仅54公里，北控白马渡口、南逼大梁街路" }
+  ],
+  "frontlines": [
+    { "name": "大梁东北门户线（白马—桂陵—大梁）", "color": "#38bdf8", "breachAt": 0.74, "points": ["白马", "桂陵", "大梁"] }
+  ],
+  "routes": [
+    { "name": "魏军主力北伐围邯郸", "faction": "魏", "commander": "庞涓", "troops": "魏军精锐主力", "style": "main", "unit": "general", "snapRoad": false, "curve": 0.06, "color": "#38bdf8", "start": 0.04, "end": 0.28, "stops": ["大梁", "桂陵", "白马", "邺", "邯郸"] },
+    { "name": "齐军主力西进据桂陵", "faction": "齐", "commander": "田忌·孙膑", "troops": "齐军主力", "style": "main", "unit": "general", "snapRoad": false, "curve": 0.08, "color": "#ef4444", "start": 0.34, "end": 0.62, "stops": ["临淄", "东阿", "定陶", "桂陵"] },
+    { "name": "齐军轻车西驰梁郊诱敌", "faction": "齐", "commander": "齐轻车前锋", "troops": "轻车诱敌", "style": "feint", "unit": "cavalry", "snapRoad": false, "curve": 0.12, "color": "#f97316", "start": 0.56, "end": 0.66, "stops": ["桂陵", "大梁"] },
+    { "name": "魏军弃重南返驰援大梁", "faction": "魏", "commander": "庞涓", "troops": "急行回援主力", "style": "flank", "unit": "general", "snapRoad": false, "curve": -0.08, "color": "#38bdf8", "start": 0.54, "end": 0.74, "stops": ["邯郸", "邺", "白马", "桂陵"] },
+    { "name": "魏军桂陵惨败退保大梁", "faction": "魏", "commander": "庞涓残部", "troops": "败退残军", "style": "retreat", "unit": "infantry", "snapRoad": false, "curve": -0.08, "color": "#60a5fa", "start": 0.78, "end": 0.96, "stops": ["桂陵", "大梁"] }
+  ],
+  "events": [
+    { "t": 0.28, "type": "siege", "place": "邯郸", "faction": "魏", "title": "魏围邯郸", "date": "前354年", "detail": "魏惠王发主力北渡古黄河围攻赵都邯郸，赵急求救于齐、楚。", "color": "#38bdf8" },
+    { "t": 0.42, "type": "capture", "place": "邯郸", "faction": "魏", "title": "邯郸降魏", "date": "前353年十月", "detail": "据《史记·魏世家》与《资治通鉴》卷二，邯郸苦撑逾年后降魏，魏军亦精疲力竭。", "color": "#38bdf8" },
+    { "t": 0.74, "type": "ambush", "place": "桂陵", "faction": "齐", "title": "桂陵大捷", "date": "前353年冬", "detail": "庞涓弃重回救大梁，南渡古黄河至桂陵遭齐军以逸待劳伏击，魏师大败。", "color": "#ef4444" }
+  ],
+  "beats": [
+    { "t": 0.04, "date": "前354年", "label": "第一幕", "title": "魏围邯郸，轻锐竭于外", "detail": "魏军主力经白马渡古黄河、过邺北上围攻邯郸，魏都大梁防务空虚。" },
+    { "t": 0.36, "date": "前353年秋", "label": "第二幕", "title": "邯郸降魏，齐军直趋大梁", "detail": "齐国待魏赵两败俱伤，田忌从孙膑「批亢捣虚」计，西进直插大梁咽喉桂陵。" },
+    { "t": 0.56, "date": "前353年冬", "label": "第三幕", "title": "轻车逼梁，庞涓弃重南返", "detail": "齐军卡死桂陵街路并遣轻车驰逼梁郊，庞涓被迫率疲惫之师南渡古黄河回援。" },
+    { "t": 0.74, "date": "前353年冬", "label": "第四幕", "title": "桂陵设伏，一战破魏", "detail": "齐军在桂陵迎头痛击疲惫魏军，大破魏师，奠定齐国东向争霸之势。" }
+  ]
+}

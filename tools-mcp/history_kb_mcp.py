@@ -461,7 +461,7 @@ def tool_resolve_places(args):
                 """
                 SELECT name_ch, name_short, type_ch, level, lon, lat, beg_yr, end_yr, pres_loc
                 FROM places
-                WHERE name_ch = ? OR name_short = ? OR name_ft = ?
+                WHERE (name_ch = ? OR name_short = ? OR name_ft = ?) AND level IN ('pref', 'cnty')
                 """,
                 (q_simp, q_simp, q),
             ).fetchall()
@@ -572,23 +572,25 @@ def tool_resolve_places(args):
             if rows:
                 def _rank(r):
                     exact = 0 if (r["name_ch"] == q_simp or r["name_short"] == q_simp) else 1
+                    lvl_ord = {"pref": 0, "cnty": 1, "station": 2, "town": 3}.get(r["level"], 4)
                     dist = 0 if year is None else (0 if r["beg_yr"] <= year <= r["end_yr"] else min(abs(year - r["beg_yr"]), abs(year - r["end_yr"])))
-                    return (exact, dist, 0 if r["level"] == "pref" else 1)
+                    return (exact, lvl_ord if lvl_ord >= 2 else 0, dist, lvl_ord)
 
                 rows.sort(key=_rank)
                 r = rows[0]
-                out_era = bool(year is not None and not (r["beg_yr"] <= year <= r["end_yr"]))
+                is_extra = r["level"] in ("town", "station")
+                out_era = bool(year is not None and not is_extra and not (r["beg_yr"] <= year <= r["end_yr"]))
                 hit = {
                     "query": q,
                     "status": "OK",
-                    "source": "chgis_v6_fallback",
+                    "source": "chgis_v6_extra" if is_extra else "chgis_v6_fallback",
                     "name": r["name_ch"],
                     "lon": r["lon"],
                     "lat": r["lat"],
                     "modern": r["pres_loc"] or "",
                     "span": [r["beg_yr"], r["end_yr"]],
                     "out_of_era": out_era,
-                    "note": f"CHGIS 跨期匹配（置废 {r['beg_yr']}..{r['end_yr']}）" if out_era else f"CHGIS {r['type_ch'] or r['level']}",
+                    "note": f"CHGIS 补充点位（{r['type_ch'] or r['level']}）" if is_extra else (f"CHGIS 跨期匹配（置废 {r['beg_yr']}..{r['end_yr']}）" if out_era else f"CHGIS {r['type_ch'] or r['level']}"),
                 }
 
         if hit is not None:

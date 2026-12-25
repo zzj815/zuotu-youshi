@@ -1,0 +1,34 @@
+{
+  "title": "背水一战 · 井陉之战（前204年）",
+  "year": -204,
+  "summary": "韩信率三万新募汉军东出太行井陉狭道伐赵；陈余、成安君拒用李左车绝粮奇谋，聚二十万重兵守井陉口。韩信夜遣二千轻骑萆山伏赵壁旁，主力背绵蔓水死战诱赵倾巢出营，轻骑突入拔赵帜立汉赤帜，前后夹击大破赵军。",
+  "camera": { "lon": 113.85, "lat": 38.0, "zoom": 8.4, "pitch": 52, "bearing": -5 },
+  "places": [
+    { "name": "晋阳", "modern": "今山西太原", "lon": 112.551, "lat": 37.871, "faction": "汉", "color": "#ef4444", "piece": "city", "garrison": "韩信出发大营", "role": "河东出发基地", "note": "韩信平定魏、代后，整军三万东向伐赵" },
+    { "name": "平定", "modern": "今山西平定", "lon": 113.6277, "lat": 37.7219, "faction": "汉", "color": "#ef4444", "piece": "pass", "role": "井陉西口通道", "note": "太行第五陉西端咽喉，车不得方轨，骑不得成列" },
+    { "name": "井陉关", "modern": "今河北井陉县西（土门关/固关）", "lon": 114.032, "lat": 38.032, "faction": "赵", "color": "#38bdf8", "piece": "pass", "garrison": "赵军20万号称重兵", "role": "井陉东口锁钥", "note": "赵王歇与成安君陈余聚兵据守井陉口" },
+    { "name": "赵军大营", "modern": "今河北井陉微水东岸高地", "lon": 114.12, "lat": 38.04, "faction": "赵", "color": "#38bdf8", "piece": "camp", "garrison": "陈余主力营垒", "role": "赵军主营", "note": "韩信二千轻骑趁虚疾入，拔赵帜立汉赤帜二千" },
+    { "name": "真定", "modern": "今河北正定", "lon": 114.57, "lat": 38.14, "faction": "赵", "color": "#38bdf8", "piece": "city", "garrison": "河北平原重镇", "role": "井陉东出平原要冲", "note": "井陉破后汉军顺势东下，席卷赵地" },
+    { "name": "襄国", "modern": "今河北邢台", "lon": 114.5239, "lat": 37.0109, "faction": "赵", "color": "#38bdf8", "piece": "capital", "garrison": "赵国后方重镇", "role": "赵国旧都", "note": "井陉大败后赵王歇北逃被擒，全赵归汉" }
+  ],
+  "frontlines": [
+    { "name": "井陉口太行防线（赵 · 汉分界）", "color": "#38bdf8", "breachAt": 0.72, "points": [[114.02, 38.22], "井陉关", [114.05, 37.86]] }
+  ],
+  "routes": [
+    { "name": "韩信主力东穿井陉狭道背水列阵", "faction": "汉", "commander": "韩信·张耳", "troops": "万人先行背水阵", "style": "main", "unit": "infantry", "snapRoad": true, "color": "#ef4444", "start": 0.05, "end": 0.50, "stops": ["晋阳", "平定", "井陉关"] },
+    { "name": "二千轻骑间道萆山奇袭赵壁", "faction": "汉", "commander": "汉二千轻骑", "troops": "2千轻骑持赤帜", "style": "flank", "unit": "cavalry", "snapRoad": false, "curve": -0.26, "color": "#f97316", "start": 0.28, "end": 0.70, "stops": ["平定", { "name": "太行山间小道", "lon": 114.04, "lat": 38.14 }, "赵军大营"] },
+    { "name": "陈余倾巢出壁猛攻汉军背水阵", "faction": "赵", "commander": "陈余", "troops": "赵军主力空壁出击", "style": "main", "unit": "general", "snapRoad": false, "curve": 0.08, "color": "#38bdf8", "start": 0.48, "end": 0.64, "stops": ["赵军大营", "井陉关"] },
+    { "name": "赵军见壁立汉帜大溃·汉军东定真定", "faction": "汉", "commander": "韩信主力", "troops": "夹击追亡", "style": "main", "unit": "general", "snapRoad": true, "color": "#dc2626", "start": 0.72, "end": 0.96, "stops": ["井陉关", "赵军大营", "真定"] }
+  ],
+  "events": [
+    { "t": 0.52, "type": "clash", "place": "井陉关", "faction": "汉", "title": "背水死战·诱敌空壁", "date": "前204年十月", "detail": "《史记·淮阴侯列传》：汉军万人背水为阵，诈弃鼓旗诱赵军空壁逐利，水上军皆殊死战不可败。", "color": "#ef4444" },
+    { "t": 0.70, "type": "ambush", "place": "赵军大营", "faction": "汉", "title": "拔赵帜·立汉赤帜", "date": "前204年十月", "detail": "二千汉轻骑趁赵壁空虚疾入，尽拔赵旗立汉赤帜二千；赵军退归见营中皆汉旗，军心瞬间崩溃。", "color": "#f97316" },
+    { "t": 0.73, "type": "capture", "place": "赵军大营", "faction": "汉", "title": "斩陈余·大破赵军", "date": "前204年十月", "detail": "汉军前后夹击大破赵师，斩成安君陈余于泜水上，禽赵王歇，威震燕齐。", "color": "#dc2626" }
+  ],
+  "beats": [
+    { "t": 0.05, "date": "前204年十月", "label": "第一幕", "title": "轻兵下井陉，拒用李左车", "detail": "陈余自诩义兵不听李左车绝粮奇计，韩信探得军情大喜，引兵东入井陉狭道。" },
+    { "t": 0.30, "date": "前204年十月夜", "label": "第二幕", "title": "夜遣二千轻骑，萆山潜伏", "detail": "距井陉口三十里处，韩信夜选二千轻骑人持赤帜，循间道潜伏于赵军营壁侧翼山林。" },
+    { "t": 0.52, "date": "前204年十月平旦", "label": "第三幕", "title": "万人背水死战，诱敌空壁", "detail": "汉军万人背绵蔓水列阵，佯败弃旗鼓诱使陈余尽发营中主力争夺，汉军置之死地而后生。" },
+    { "t": 0.70, "date": "前204年十月", "label": "第四幕", "title": "奇骑易帜，前后夹击破赵", "detail": "二千轻骑冲入赵营拔赵帜立汉赤帜，赵军回望大惊溃散，汉军夹击斩陈余，一战平定河北。" }
+  ]
+}

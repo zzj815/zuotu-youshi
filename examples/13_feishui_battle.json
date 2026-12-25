@@ -1,0 +1,36 @@
+{
+  "title": "风声鹤唳 · 淝水之战（383年）",
+  "year": 383,
+  "summary": "前秦天王苻坚号称百万大军南下企图一统江南；东晋谢安镇定坐镇建康，谢石、谢玄率八万北府兵迎战。刘牢之五千精兵夜袭洛涧先破秦先锋，随后淝水决战诱秦军半渡后撤，前秦多民族大军阵脚失控引发大溃败。",
+  "camera": { "lon": 116.5, "lat": 32.8, "zoom": 6.4, "pitch": 46, "bearing": -5 },
+  "places": [
+    { "name": "长安", "modern": "今陕西西安", "lon": 108.9372, "lat": 34.318, "faction": "前秦", "color": "#38bdf8", "piece": "capital", "garrison": "苻坚出发帝都", "role": "前秦国都", "note": "太元八年八月，苻坚发步兵六十余万、骑兵二十七万南征东晋" },
+    { "name": "项城", "modern": "今河南沈丘", "lon": 115.0637, "lat": 33.3975, "faction": "前秦", "color": "#38bdf8", "piece": "city", "garrison": "前秦大军中枢", "role": "南征中转集结地", "note": "苻坚主力至项城时，凉州兵始达咸阳、蜀汉兵顺流而下，战线长达万里" },
+    { "name": "寿阳", "modern": "今安徽寿县", "lon": 116.7771, "lat": 32.5757, "faction": "前秦", "color": "#38bdf8", "piece": "city", "garrison": "苻融先锋25万", "role": "淮南核心重镇", "note": "前秦先锋苻融先拔寿阳，苻坚轻骑八千急赴寿阳登城望八公山草木皆兵" },
+    { "name": "洛涧", "modern": "今安徽淮南洛河镇（寿县东）", "lon": 117.12, "lat": 32.60, "faction": "前秦", "color": "#38bdf8", "piece": "camp", "garrison": "梁成5万秦军栅垒", "role": "秦军东进前哨", "note": "刘牢之率北府精兵五千直渡洛涧夜袭，斩梁成及十余将，歼敌万五千，东晋士气大振" },
+    { "name": "淝水", "modern": "今安徽寿县东八公山南", "lon": 116.885, "lat": 32.56, "faction": "东晋", "color": "#ef4444", "piece": "pass", "garrison": "谢玄8万北府兵", "role": "决战河岸", "note": "秦军逼淝水西岸列阵，谢玄遣使请秦军小退容晋师渡水决战，秦军一退遂溃不可止" },
+    { "name": "建康", "modern": "今江苏南京", "lon": 118.769, "lat": 32.0526, "faction": "东晋", "color": "#ef4444", "piece": "capital", "garrison": "谢安坐镇中枢", "role": "东晋帝都", "note": "谢安与客围棋赌墅稳住京师人心，捷报至仅轻言「小儿辈遂已破贼」" }
+  ],
+  "frontlines": [
+    { "name": "淝水—八公山决战河防线（秦 · 晋对峙）", "color": "#38bdf8", "breachAt": 0.74, "points": [[116.86, 32.78], "淝水", [116.92, 32.35]] }
+  ],
+  "routes": [
+    { "name": "前秦先锋苻融南下速克寿阳·梁成屯洛涧", "faction": "前秦", "commander": "苻坚·苻融", "troops": "25万先锋与主力", "style": "main", "unit": "general", "snapRoad": true, "color": "#38bdf8", "start": 0.04, "end": 0.36, "stops": ["项城", "寿阳", "洛涧"] },
+    { "name": "东晋谢石谢玄北府兵西出建康迎敌", "faction": "东晋", "commander": "谢石·谢玄", "troops": "8万北府精兵", "style": "main", "unit": "general", "snapRoad": true, "color": "#ef4444", "start": 0.14, "end": 0.44, "stops": ["建康", "洛涧"] },
+    { "name": "刘牢之五千北府精锐强渡夜袭洛涧", "faction": "东晋", "commander": "刘牢之", "troops": "5千北府轻锐", "style": "flank", "unit": "cavalry", "snapRoad": false, "curve": 0.16, "color": "#f97316", "start": 0.42, "end": 0.56, "stops": ["洛涧", "淝水"] },
+    { "name": "东晋水陆并进渡淝水猛击溃退秦军", "faction": "东晋", "commander": "谢玄·谢琰", "troops": "北府兵全线渡河突击", "style": "main", "unit": "ship", "snapRoad": false, "curve": -0.06, "color": "#dc2626", "start": 0.64, "end": 0.80, "stops": ["淝水", "寿阳"] },
+    { "name": "前秦大军风声鹤唳狼狈北溃", "faction": "前秦", "commander": "苻坚残部", "troops": "秦军溃败北逃", "style": "retreat", "unit": "infantry", "snapRoad": true, "color": "#60a5fa", "start": 0.78, "end": 0.98, "stops": ["寿阳", "项城"] }
+  ],
+  "events": [
+    { "t": 0.28, "type": "capture", "place": "寿阳", "faction": "前秦", "title": "苻融克寿阳", "date": "383年十月", "detail": "前秦二十五万先锋率先攻陷淮南重镇寿阳，东晋全线危急。", "color": "#38bdf8" },
+    { "t": 0.48, "type": "ambush", "place": "洛涧", "faction": "东晋", "title": "洛涧大捷·斩梁成", "date": "383年十一月", "detail": "刘牢之率五千北府精兵直渡洛涧破秦军五万，水陆通道尽开，彻底扭转双方心理态势。", "color": "#f97316" },
+    { "t": 0.74, "type": "clash", "place": "淝水", "faction": "东晋", "title": "淝水决战·秦军崩盘", "date": "383年十一月", "detail": "苻坚欲诱晋军半渡而击，令大军略退；朱序在阵后高呼「秦兵败矣」，前秦大军一退即崩，苻融战死。", "color": "#ef4444" },
+    { "t": 0.80, "type": "capture", "place": "寿阳", "faction": "东晋", "title": "收复寿阳·风声鹤唳", "date": "383年十一月", "detail": "秦军自相践踏死者十之七八，闻风声鹤唳皆以为晋师已至；北方旋即再度分裂。", "color": "#dc2626" }
+  ],
+  "beats": [
+    { "t": 0.04, "date": "383年十月", "label": "第一幕", "title": "百万南侵，苻融先拔寿阳", "detail": "前秦倾全国多族兵力南下，先锋苻融先占寿阳、梁成五万屯洛涧封锁淮河东路。" },
+    { "t": 0.42, "date": "383年十一月", "label": "第二幕", "title": "洛涧首捷，北府精锐破敌胆", "detail": "刘牢之五千北府精兵强渡洛涧大破秦军五万，晋军水陆并进推进至淝水东岸。" },
+    { "t": 0.64, "date": "383年十一月", "label": "第三幕", "title": "望八公山草木皆兵，淝水半渡成空", "detail": "苻坚见晋军严整心生怯意，仍欲待晋军半渡击之而下令稍退，不料杂牌大军瞬间失控溃乱。" },
+    { "t": 0.78, "date": "383年冬", "label": "第四幕", "title": "风声鹤唳北溃，江南衣冠得存", "detail": "谢玄全军抢渡淝水痛击溃敌，收复寿阳；前秦帝业一战崩塌，南北朝格局就此定型。" }
+  ]
+}

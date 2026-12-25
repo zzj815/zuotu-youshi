@@ -1,0 +1,36 @@
+{
+  "title": "春秋风云 · 重耳流亡十九年（前655–前636年）",
+  "mode": "story",
+  "year": -403,
+  "summary": "晋献公骊姬之乱爆发，公子重耳自蒲城出奔，十九年间辗转狄、卫、齐、曹、宋、郑、楚、秦八国，历尽冷眼与礼遇，终得秦穆公护送返晋即位为晋文公，四年后城濮称霸。",
+  "camera": { "lon": 113.2, "lat": 34.4, "zoom": 5.5, "pitch": 42, "bearing": 0 },
+  "places": [
+    { "name": "绛", "modern": "今山西翼城/曲沃一带", "lon": 111.47, "lat": 35.6413, "faction": "晋", "color": "#ef4444", "piece": "capital", "role": "晋国国都", "note": "晋献公骊姬之乱爆发地；前636年重耳终返国即位为晋文公" },
+    { "name": "蒲", "modern": "今山西隰县", "lon": 110.9317, "lat": 36.6923, "faction": "晋", "color": "#ef4444", "piece": "city", "role": "重耳封邑", "note": "前655年献公遣寺人披伐蒲，重耳斩袖逾垣出奔" },
+    { "name": "白狄", "modern": "今陕北绥德/晋西北一带", "lon": 110.3981, "lat": 37.3497, "faction": "狄", "color": "#f59e0b", "piece": "camp", "role": "避难十二年", "note": "重耳居狄十二年，娶季隗；听闻晋惠公遣刺客遂东行适齐" },
+    { "name": "卫", "modern": "今河南濮阳", "lon": 115.03, "lat": 35.76, "faction": "卫", "color": "#94a3b8", "piece": "city", "role": "乞食五鹿", "note": "卫文公无礼，重耳乞食于五鹿野人，野人予土块，狐偃贺曰「天赐土也」" },
+    { "name": "临淄", "modern": "今山东淄博临淄", "lon": 118.351, "lat": 36.821, "faction": "齐", "color": "#38bdf8", "piece": "capital", "role": "齐桓公礼遇", "note": "居齐五年，妻齐姜、赐马二十乘；重耳安于享乐，齐姜与狐偃醉遣上路" },
+    { "name": "商丘", "modern": "今河南商丘（宋都）", "lon": 115.65, "lat": 34.42, "faction": "宋", "color": "#38bdf8", "piece": "capital", "role": "宋襄公赠马", "note": "宋襄公方败于泓水，仍以厚礼赠马二十乘" },
+    { "name": "新郑", "modern": "今河南新郑（郑都）", "lon": 113.741, "lat": 34.401, "faction": "郑", "color": "#94a3b8", "piece": "city", "role": "郑文公无礼", "note": "叔詹谏礼待重耳，郑文公不听，种下日后秦晋围郑祸根" },
+    { "name": "郢", "modern": "今湖北荆州江陵", "lon": 112.241, "lat": 30.331, "faction": "楚", "color": "#a855f7", "piece": "capital", "role": "退避三舍之约", "note": "楚成王以诸侯礼宴重耳，重耳许诺「晋楚治兵遇于中原，辟君三舍」" },
+    { "name": "雍", "modern": "今陕西凤翔（秦都）", "lon": 107.3859, "lat": 34.5225, "faction": "秦", "color": "#10b981", "piece": "capital", "role": "秦穆公迎纳护送", "note": "秦穆公妻以怀嬴等五女，前636年发重兵护送重耳渡河归晋" }
+  ],
+  "routes": [
+    { "name": "出奔蒲城 · 居狄十二年", "faction": "晋", "commander": "重耳", "troops": "狐偃·赵衰·魏犨随行", "style": "main", "unit": "cavalry", "snapRoad": false, "curve": 0.1, "color": "#f59e0b", "start": 0.02, "end": 0.24, "stops": ["绛", "蒲", "白狄"] },
+    { "name": "过卫乞食 · 东适齐国五年", "faction": "晋", "commander": "重耳", "troops": "东行求援", "style": "main", "unit": "cavalry", "snapRoad": false, "curve": 0.08, "color": "#38bdf8", "start": 0.24, "end": 0.48, "stops": ["白狄", "卫", "临淄"] },
+    { "name": "醉遣离齐 · 南历宋郑适楚", "faction": "晋", "commander": "重耳", "troops": "辗转中原南下", "style": "main", "unit": "cavalry", "snapRoad": false, "curve": 0.08, "color": "#a855f7", "start": 0.48, "end": 0.74, "stops": ["临淄", "商丘", "新郑", "郢"] },
+    { "name": "西入秦都 · 秦师护送返晋即位", "faction": "晋", "commander": "晋文公重耳", "troops": "秦穆公重兵护送", "style": "main", "unit": "general", "snapRoad": false, "curve": 0.1, "color": "#ef4444", "start": 0.74, "end": 0.98, "stops": ["郢", "雍", "绛"] }
+  ],
+  "events": [
+    { "t": 0.14, "type": "ambush", "place": "蒲", "title": "骊姬之乱·斩袖出奔", "date": "前655年", "detail": "《史记·晋世家》：晋献公信骊姬杀太子申生，遣寺人披伐蒲，重耳逾垣奔狄。", "color": "#f59e0b" },
+    { "t": 0.46, "type": "capture", "place": "临淄", "faction": "齐", "title": "醉遣离齐", "date": "前639年", "detail": "重耳居齐五年乐不思归，齐姜与狐偃灌醉重耳载车而行。", "color": "#38bdf8" },
+    { "t": 0.73, "type": "clash", "place": "郢", "title": "退避三舍之诺", "date": "前637年", "detail": "楚成王盛礼相待并问何以报德，重耳对以「退避三舍」，后于城濮兑现。", "color": "#a855f7" },
+    { "t": 0.97, "type": "capture", "place": "绛", "faction": "晋", "title": "返晋即位·晋文公", "date": "前636年", "detail": "年已六十二岁的重耳在秦军护送下渡河入绛即位，四年后城濮败楚称霸中原。", "color": "#ef4444" }
+  ],
+  "beats": [
+    { "t": 0.02, "date": "前655–前644年", "label": "第一幕", "title": "骊姬之乱，逃亡白狄十二年", "detail": "献公废长立幼逼死申生，重耳自蒲城逃往母家白狄，在黄土高原避祸十二年。" },
+    { "t": 0.28, "date": "前644–前639年", "label": "第二幕", "title": "五鹿受块，客居齐都五年", "detail": "重耳过卫乞食受辱，至齐得齐桓公厚待，险些安乐忘志，被齐姜与狐偃灌醉带走。" },
+    { "t": 0.54, "date": "前639–前637年", "label": "第三幕", "title": "历宋郑适楚，许退避三舍", "detail": "历经曹郑冷眼、宋楚礼遇，重耳在楚都郢立下「退避三舍」之约，随后应秦穆公之邀西行。" },
+    { "t": 0.78, "date": "前636年", "label": "第四幕", "title": "秦师护送，六十二岁返晋称君", "detail": "秦穆公发兵护送重耳东渡黄河入绛即位，十九年流亡终成春秋五霸一代雄主。" }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "title": "战国转折 · 长平之战（前262–前260年）",
+  "year": -260,
+  "summary": "秦取野王绝韩上党，上党归赵引发秦赵总决战；廉颇依丹水垒壁固守三年，秦反间易帅赵括并秘遣白起，奇兵穿插绝赵粮道、反包围合围长平，坑杀赵卒四十万。",
+  "camera": { "lon": 112.9, "lat": 35.85, "zoom": 7.6, "pitch": 48, "bearing": -6 },
+  "places": [
+    { "name": "咸阳", "modern": "今陕西咸阳东北", "lon": 108.8546, "lat": 34.4122, "faction": "秦", "color": "#ef4444", "piece": "capital", "garrison": "秦昭王大本营", "role": "秦国国都", "note": "秦昭王倾全国之力发河内年十五以上悉诣长平" },
+    { "name": "野王", "modern": "今河南沁阳", "lon": 112.937, "lat": 35.0893, "faction": "秦", "color": "#ef4444", "piece": "pass", "garrison": "秦南线前进基地", "role": "太行陉南口", "note": "前262年白起伐韩拔野王，切断韩国与上党联系" },
+    { "name": "河内", "modern": "今河南武陟西南", "lon": 113.2518, "lat": 35.0469, "faction": "秦", "color": "#ef4444", "piece": "city", "garrison": "秦后勤总基地", "role": "粮秣兵源地", "note": "秦昭王亲临河内赐民爵一级，竭力供粮" },
+    { "name": "长平", "modern": "今山西高平西北", "lon": 112.92, "lat": 35.8, "faction": "赵", "color": "#38bdf8", "piece": "camp", "garrison": "廉颇/赵括45万主力", "role": "决战主阵地", "note": "《史记·白起传》：廉颇筑垒壁坚壁拒秦，后赵括出壁强攻遭合围" },
+    { "name": "上党", "modern": "今山西长治", "lon": 113.111, "lat": 36.191, "faction": "赵", "color": "#38bdf8", "piece": "city", "garrison": "赵军转运后方", "role": "上党郡治", "note": "高居太行之巅，俯瞰中原河内，战略地位极重" },
+    { "name": "邯郸", "modern": "今河北邯郸", "lon": 114.491, "lat": 36.611, "faction": "赵", "color": "#38bdf8", "piece": "capital", "garrison": "赵孝成王都城", "role": "赵国国都", "note": "经滏口陉向上党、长平输送粮草与援军" }
+  ],
+  "frontlines": [
+    { "name": "长平丹水垒壁防线（廉颇坚壁）", "color": "#38bdf8", "breachAt": 0.68, "points": [[112.68, 35.84], "长平", [113.16, 35.78]] }
+  ],
+  "routes": [
+    { "name": "秦军王龁北登太行陉攻长平", "faction": "秦", "commander": "王龁·白起", "troops": "秦军正面主力", "style": "main", "unit": "general", "snapRoad": true, "color": "#ef4444", "start": 0.04, "end": 0.40, "stops": ["野王", "长平"] },
+    { "name": "赵军自邯郸越滏口陉驰援长平", "faction": "赵", "commander": "廉颇·赵括", "troops": "45万赵军主力", "style": "main", "unit": "general", "snapRoad": true, "color": "#38bdf8", "start": 0.06, "end": 0.36, "stops": ["邯郸", "上党", "长平"] },
+    { "name": "秦军两万五千奇兵迂回绝粮道", "faction": "秦", "commander": "白起奇兵", "troops": "2.5万轻骑绝后", "style": "flank", "unit": "cavalry", "snapRoad": false, "curve": 0.24, "color": "#f97316", "start": 0.48, "end": 0.74, "stops": ["野王", { "name": "百里石长城东侧", "lon": 113.18, "lat": 35.94 }, "上党"] },
+    { "name": "秦五千骑穿插割裂赵军大营", "faction": "秦", "commander": "秦五千铁骑", "troops": "5千铁骑穿插", "style": "flank", "unit": "cavalry", "snapRoad": false, "curve": -0.22, "color": "#dc2626", "start": 0.56, "end": 0.78, "stops": ["野王", { "name": "丹水西翼迂回", "lon": 112.70, "lat": 35.86 }, "长平"] },
+    { "name": "河内全境总动员运粮增援", "faction": "秦", "commander": "秦昭王督粮", "troops": "河内民夫与新兵", "style": "feint", "unit": "infantry", "snapRoad": true, "color": "#f59e0b", "start": 0.62, "end": 0.88, "stops": ["河内", "野王", "长平"] }
+  ],
+  "events": [
+    { "t": 0.38, "type": "siege", "place": "长平", "faction": "秦", "title": "廉颇筑垒相持", "date": "前260年四–七月", "detail": "《史记·白起传》：廉颇数失利，遂筑垒壁坚壁不出，秦军久攻不下。", "color": "#38bdf8" },
+    { "t": 0.68, "type": "ambush", "place": "长平", "faction": "秦", "title": "诱敌出壁·合围断粮", "date": "前260年八月", "detail": "赵括代廉颇全军出击，白起佯败诱至秦壁，奇兵二万五千绝赵后路，五千骑穿插割裂赵军。", "color": "#ef4444" },
+    { "t": 0.90, "type": "capture", "place": "长平", "faction": "秦", "title": "赵括战死·四十万降卒被坑", "date": "前260年九月", "detail": "赵军绝粮四十六日，赵括率锐卒搏战被射杀，余众四十万降秦，白起挟诈尽坑之。", "color": "#dc2626" }
+  ],
+  "beats": [
+    { "t": 0.04, "date": "前262–前260年春", "label": "第一幕", "title": "秦拔野王，上党归赵", "detail": "秦军攻克野王切断上党南路，韩国上党降赵，秦赵主力分别沿太行陉与滏口陉齐聚长平。" },
+    { "t": 0.36, "date": "前260年夏", "label": "第二幕", "title": "廉颇坚壁，秦施反间", "detail": "廉颇深知秦军利速战，依托丹水山谷筑垒死守；秦散反间计诱赵王以赵括代廉颇，并秘任白起为上将。" },
+    { "t": 0.56, "date": "前260年八月", "label": "第三幕", "title": "佯败诱敌，奇兵绝粮道", "detail": "赵括倾巢出击直追秦壁，白起遣二万五千奇兵截断上党粮道、五千铁骑穿插将赵军一分为二。" },
+    { "t": 0.84, "date": "前260年九月", "label": "第四幕", "title": "围困四十六日，赵军覆灭", "detail": "秦昭王亲赴河内发年十五以上尽赴前线堵死赵援，赵括突围战死，四十万赵军覆灭，东方六国再无力独抗强秦。" }
+  ]
+}

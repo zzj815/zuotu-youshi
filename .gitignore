@@ -18,6 +18,7 @@ data/chgis/
 data/hydro/
 data/landmarks/
 data/roads/ming_courier_routes.geojson
+data/roads/teahorse_routes.geojson
 
 # 5. 个人本地开发笔记与环境配置（防泄露本机路径）
 plan.md
@@ -43,10 +44,13 @@ mcp_config.json
 *.jpeg
 *.png
 *.webp
-# 仅放行本项目 README 展示截图（严禁放行 tan-atlas/）
+# 仅放行本项目 README 展示截图与自研战棋微缩素材（严禁放行 tan-atlas/）
 !docs/screenshots/
 !docs/screenshots/*.jpg
 !docs/screenshots/*.png
+!web-3d/assets/
+!web-3d/assets/pieces/
+!web-3d/assets/pieces/*.webp
 *.tif
 *.tiff
 *.pmtiles

@@ -1,0 +1,35 @@
+{
+  "title": "失街亭 · 诸葛亮第一次北伐（228年）",
+  "year": 228,
+  "summary": "诸葛亮遣赵云、邓芝出斜谷佯攻郿县吸引曹真主力，自率蜀汉大军奇出祁山，南安、天水、安定三郡震动响应；魏明帝急遣张郃五万精骑西出，马谡违令舍水上山致街亭失守，北伐功败垂成。",
+  "camera": { "lon": 106.8, "lat": 34.4, "zoom": 6.8, "pitch": 48, "bearing": -6 },
+  "places": [
+    { "name": "汉中", "modern": "今陕西汉中", "lon": 107.0361, "lat": 33.0729, "faction": "蜀", "color": "#ef4444", "piece": "city", "garrison": "蜀汉北伐大本营", "role": "北伐基地", "note": "建兴六年春，诸葛亮休士劝农数年后誓师出祁山" },
+    { "name": "祁山", "modern": "今甘肃礼县东祁山堡", "lon": 105.32, "lat": 34.15, "faction": "魏", "color": "#38bdf8", "piece": "pass", "garrison": "陇右南端堡寨", "role": "蜀军西进突破口", "note": "蜀军身率大军攻祁山，戎阵整齐，陇右三郡闻风叛魏应亮" },
+    { "name": "天水", "modern": "今甘肃甘谷东", "lon": 105.4485, "lat": 34.7375, "faction": "魏", "color": "#38bdf8", "piece": "city", "garrison": "陇右重镇", "role": "响应蜀汉之郡", "note": "天水郡望风归附，姜维由此归蜀" },
+    { "name": "陇西", "modern": "今甘肃陇西（南安一带）", "lon": 104.6396, "lat": 34.9891, "faction": "魏", "color": "#38bdf8", "piece": "city", "role": "陇右西翼", "note": "南安、安定同时响应该役，关中大震" },
+    { "name": "街亭", "modern": "今甘肃秦安陇城镇", "lon": 105.902, "lat": 34.922, "faction": "蜀", "color": "#ef4444", "piece": "pass", "garrison": "马谡·王平先锋", "role": "陇山咽喉锁钥", "note": "《通鉴》卷七十一：马谡违亮节度，舍水上山不下据城，被张郃绝其汲道大破" },
+    { "name": "郿县", "modern": "今陕西眉县东", "lon": 107.8388, "lat": 34.2916, "faction": "魏", "color": "#38bdf8", "piece": "camp", "garrison": "曹真关中主力", "role": "褒斜道北口防区", "note": "曹真被赵云、邓芝疑兵牵制于箕谷—郿县一线" },
+    { "name": "长安", "modern": "今陕西西安", "lon": 108.9372, "lat": 34.318, "faction": "魏", "color": "#38bdf8", "piece": "capital", "garrison": "魏明帝曹叡亲镇", "role": "关中总枢纽", "note": "曹叡亲至长安督战，遣右将军张郃率步骑五万星夜西拒街亭" }
+  ],
+  "frontlines": [
+    { "name": "陇山—街亭防线（蜀军陇右咽喉）", "color": "#ef4444", "breachAt": 0.68, "points": [[105.95, 35.25], "街亭", [105.85, 34.55]] }
+  ],
+  "routes": [
+    { "name": "赵云·邓芝出褒斜道疑兵牵制曹真", "faction": "蜀", "commander": "赵云·邓芝", "troops": "箕谷疑兵", "style": "feint", "unit": "infantry", "snapRoad": true, "color": "#f59e0b", "start": 0.04, "end": 0.36, "stops": ["汉中", "郿县"] },
+    { "name": "诸葛亮主力西出祁山席卷陇右", "faction": "蜀", "commander": "诸葛亮", "troops": "蜀汉北伐主力", "style": "main", "unit": "general", "snapRoad": false, "curve": -0.08, "color": "#ef4444", "start": 0.08, "end": 0.48, "stops": ["汉中", "祁山", "天水", "街亭"] },
+    { "name": "张郃五万精骑自长安疾驰西破街亭", "faction": "魏", "commander": "张郃", "troops": "5万魏军精骑", "style": "main", "unit": "cavalry", "snapRoad": true, "color": "#38bdf8", "start": 0.42, "end": 0.72, "stops": ["长安", "郿县", "街亭"] },
+    { "name": "街亭失守·蜀军全线退还汉中", "faction": "蜀", "commander": "诸葛亮撤军", "troops": "拔西县千余家退回", "style": "retreat", "unit": "infantry", "snapRoad": false, "curve": 0.1, "color": "#f97316", "start": 0.74, "end": 0.98, "stops": ["天水", "祁山", "汉中"] }
+  ],
+  "events": [
+    { "t": 0.34, "type": "capture", "place": "天水", "faction": "蜀", "title": "陇右三郡震动归蜀", "date": "228年春", "detail": "南安、天水、安定三郡叛魏应亮，关中朝野大震，是蜀汉最接近拿下陇右的时刻。", "color": "#ef4444" },
+    { "t": 0.68, "type": "clash", "place": "街亭", "faction": "魏", "title": "街亭之战·马谡大败", "date": "228年春", "detail": "《通鉴》卷七十一：马谡违亮节度舍水上山，张郃围山绝其汲道大破之，独王平千人鸣鼓自持全师而返。", "color": "#38bdf8" },
+    { "t": 0.71, "type": "capture", "place": "街亭", "faction": "魏", "title": "街亭失守·北伐退师", "date": "228年春", "detail": "陇右东大门失守，诸葛亮进无所据，忍痛全军退还汉中，挥泪斩马谡并自贬三等。", "color": "#0ea5e9" }
+  ],
+  "beats": [
+    { "t": 0.04, "date": "228年春", "label": "第一幕", "title": "声东击西，箕谷疑兵牵曹真", "detail": "赵云、邓芝扬声出斜谷直指郿县吸引魏关中主力，诸葛亮趁势率大军奇出祁山。" },
+    { "t": 0.28, "date": "228年春", "label": "第二幕", "title": "席卷陇右三郡，关中震动", "detail": "蜀军出其不意连克祁山周边，南安、天水、安定三郡响应，魏明帝曹叡急赴长安亲镇。" },
+    { "t": 0.52, "date": "228年春", "label": "第三幕", "title": "张郃星夜西驰，马谡舍水上山", "detail": "诸葛亮以参军马谡督诸军守街亭咽喉，马谡违令不依城当道而屯兵孤山，被张郃绝水围歼。" },
+    { "t": 0.74, "date": "228年春末", "label": "第四幕", "title": "功败垂成，退师汉中斩马谡", "detail": "街亭既失则陇右门户洞开，诸葛亮果断收拢三郡人口有序退回汉中，自此魏军严防陇右。" }
+  ]
+}
