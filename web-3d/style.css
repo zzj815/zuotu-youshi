@@ -679,20 +679,6 @@ input[type="range"]::-webkit-slider-thumb {
   color: #a7f3d0;
 }
 
-.gallery-del-btn {
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: #94a3b8;
-  font-size: 11px;
-  cursor: pointer;
-  padding: 2px 4px;
-}
-
-.gallery-del-btn:hover {
-  color: #f87171;
-}
-
 .gallery-empty {
   padding: 14px 8px;
   text-align: center;
@@ -1180,15 +1166,14 @@ textarea {
   font-size: 10.5px;
 }
 
-/* 平时隐藏驻军与兵力详情，悬停棋子时柔和浮现，彻底清场去乱 */
+/* 平时 display:none 零排版开销，悬停棋子时再浮现，兼顾清爽与缩放高帧率 */
 .tw-hover-tip {
+  display: none;
   position: absolute;
   bottom: calc(100% + 14px);
   left: 50%;
-  transform: translate(-50%, 4px);
-  opacity: 0;
+  transform: translateX(-50%);
   pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.16s ease;
   background: rgba(10, 15, 24, 0.96);
   border: 1px solid rgba(226, 194, 133, 0.58);
   border-radius: 8px;
@@ -1198,7 +1183,6 @@ textarea {
   font-size: 11px;
   line-height: 1.42;
   color: #e2e8f0;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.78);
   z-index: 45;
 }
 
@@ -1210,8 +1194,7 @@ textarea {
 
 .tw-city-marker:hover .tw-hover-tip,
 .tw-unit-marker:hover .tw-hover-tip {
-  opacity: 1;
-  transform: translate(-50%, 0);
+  display: block;
 }
 
 /* 底部按需动态行军推演条 */

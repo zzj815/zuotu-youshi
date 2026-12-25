@@ -16,7 +16,6 @@ const MING_ROUTES_URL = '../data/roads/ming_courier_routes.geojson';
 const MOUNTAIN_ROADS_URL = '../data/roads/strategic_mountain_roads.geojson';
 const TAN_ATLAS_INDEX_URL = '../data/tan-atlas/tan_atlas_index.json';
 const CATALOG_URL = '../examples/catalog.json';
-const BOOKMARK_STORAGE_KEY = 'zuotu_youshi_saved_campaigns_v1';
 const DEMO_CAMPAIGNS = {
   chencang: '../examples/01_andu_chencang.json',
   anshi: '../examples/02_anshi_counterattack.json',
@@ -1501,6 +1500,12 @@ function startMarchAnimation() {
 
   const tick = (ts) => {
     if (!m.playing) return;
+    // 放缩/拖拽地图及防抖冷却期内暂停推演进度与 3D drape 重算，把全部 GPU 留给平滑缩放，停手后零跳帧无缝续播
+    if (state.isMoving) {
+      m.lastTs = ts;
+      m.rafId = requestAnimationFrame(tick);
+      return;
+    }
     const dt = m.lastTs ? Math.min(0.08, (ts - m.lastTs) / 1000) : 0.016;
     m.lastTs = ts;
     const next = m.progress + (dt / 13.0) * m.speed;
@@ -1509,9 +1514,8 @@ function startMarchAnimation() {
       stopMarchAnimation();
       return;
     }
-    // 节流至 ~12fps（85ms）刷新 3D 地形贴地路线纹理，大幅降低 WebGL drape 重光栅化开销，同时保持拖动地图时暂停重算
     m.progress = next;
-    if (!state.isMoving && ts - m.lastRenderMs >= 85) {
+    if (ts - m.lastRenderMs >= 85) {
       m.lastRenderMs = ts;
       renderMarchAt(next);
     }
@@ -3514,26 +3518,36 @@ function initMap() {
     await bootstrapAtlasData();
   });
 
-  // 迁移自 MapStage 运动期 LOD：拖动/缩放瞬间暂时隐藏细支流与等高线，停手瞬间恢复，保持高帧率
-  map.on('movestart', () => {
+  // 运动期 LOD + 260ms 滚轮防抖冷却：连续滚轮缩放/拖拽期间只隐藏一次细节图层、停稳后再恢复并续播动画，彻底消除缩放卡顿
+  let moveEndTimer = null;
+  const enterMoveState = () => {
+    if (moveEndTimer) {
+      clearTimeout(moveEndTimer);
+      moveEndTimer = null;
+    }
     if (state.isMoving) return;
     state.isMoving = true;
     if (map.getLayer('layer-chgis-rivers-minor')) map.setLayoutProperty('layer-chgis-rivers-minor', 'visibility', 'none');
     if (map.getLayer('layer-contours')) map.setLayoutProperty('layer-contours', 'visibility', 'none');
-  });
+  };
+  map.on('movestart', enterMoveState);
+  map.on('zoomstart', enterMoveState);
 
-  // 仅在相机移动结束时恢复细节图层并更新底部状态
   map.on('moveend', () => {
-    state.isMoving = false;
-    if (map.getLayer('layer-chgis-rivers-minor') && document.getElementById('toggleHydro').checked) {
-      map.setLayoutProperty('layer-chgis-rivers-minor', 'visibility', 'visible');
-    }
-    if (map.getLayer('layer-contours') && document.getElementById('toggleContours').checked) {
-      map.setLayoutProperty('layer-contours', 'visibility', 'visible');
-    }
     document.getElementById('cameraStatus').textContent =
       `Z${map.getZoom().toFixed(1)} · 倾角 ${Math.round(map.getPitch())}°`;
     document.getElementById('toggle3DBtn').classList.toggle('active', map.getPitch() > 5);
+    if (moveEndTimer) clearTimeout(moveEndTimer);
+    moveEndTimer = setTimeout(() => {
+      moveEndTimer = null;
+      state.isMoving = false;
+      if (map.getLayer('layer-chgis-rivers-minor') && document.getElementById('toggleHydro').checked) {
+        map.setLayoutProperty('layer-chgis-rivers-minor', 'visibility', 'visible');
+      }
+      if (map.getLayer('layer-contours') && document.getElementById('toggleContours').checked) {
+        map.setLayoutProperty('layer-contours', 'visibility', 'visible');
+      }
+    }, 260);
   });
 
   // 3D 地理画笔绘制事件（仅拦截左键；右键旋转与滚轮缩放照常使用）
@@ -3693,46 +3707,6 @@ function initMap() {
 // =========================================================================
 // 初始化加载历史图层（全链路容错：无江山/CHGIS/谭图/EPUB 时自动切换轻量 3D 体验模式）
 // =========================================================================
-function loadSavedCampaigns() {
-  try {
-    const raw = localStorage.getItem(BOOKMARK_STORAGE_KEY);
-    const arr = raw ? JSON.parse(raw) : [];
-    return Array.isArray(arr) ? arr : [];
-  } catch (_) {
-    return [];
-  }
-}
-
-function saveCurrentCampaignBookmark() {
-  const payload = state.march.currentPayload;
-  if (!payload) {
-    showToast('当前没有可收藏的推演');
-    return;
-  }
-  const title = payload.title || '未命名推演';
-  const saved = loadSavedCampaigns();
-  const id = `saved_${Date.now()}`;
-  const item = {
-    id,
-    era: '收藏',
-    book: payload.mode === 'story' ? '纪行' : '自定义',
-    mode: payload.mode || 'battle',
-    year: payload.year ?? state.currentYear,
-    title,
-    sub: `${formatYear(payload.year ?? state.currentYear)} · 本地收藏`,
-    payload
-  };
-  const dedup = saved.filter((x) => x.title !== title);
-  dedup.unshift(item);
-  try {
-    localStorage.setItem(BOOKMARK_STORAGE_KEY, JSON.stringify(dedup.slice(0, 30)));
-    renderGalleryList();
-    showToast(`已收藏「${title}」到我的收藏`);
-  } catch (err) {
-    showToast(`收藏失败（浏览器存储空间不足）：${err.message}`, 3500);
-  }
-}
-
 function exportCurrentCampaignJson() {
   const payload = state.march.currentPayload;
   if (!payload) {
@@ -3756,19 +3730,10 @@ function renderGalleryList() {
   const listEl = document.getElementById('galleryList');
   if (!listEl) return;
   const era = state.galleryEra || '全部';
-  const saved = loadSavedCampaigns();
-  const items =
-    era === '收藏'
-      ? saved
-      : era === '全部'
-        ? state.catalogItems
-        : state.catalogItems.filter((x) => x.era === era);
+  const items = era === '全部' ? state.catalogItems : state.catalogItems.filter((x) => x.era === era);
 
   if (!items.length) {
-    listEl.innerHTML =
-      era === '收藏'
-        ? '<div class="gallery-empty">暂无收藏：载入任意战役后点播放条「☆ 收藏」即可存入这里</div>'
-        : '<div class="gallery-empty">暂无该时期条目</div>';
+    listEl.innerHTML = '<div class="gallery-empty">暂无该时期条目</div>';
     return;
   }
 
@@ -3778,45 +3743,18 @@ function renderGalleryList() {
       const badgeCls = it.mode === 'story' ? 'gallery-badge is-story' : 'gallery-badge';
       const badgeTxt = it.mode === 'story' ? '纪行' : it.book || '战史';
       return `
-        <div class="gallery-card${isAct ? ' active' : ''}" data-id="${it.id}" data-saved="${era === '收藏' ? '1' : '0'}">
+        <div class="gallery-card${isAct ? ' active' : ''}" data-id="${it.id}">
           <div class="gallery-card-main">
             <div class="gallery-card-title">${it.title}</div>
             <div class="gallery-card-sub">${it.sub || ''}</div>
           </div>
           <span class="${badgeCls}">${badgeTxt}</span>
-          ${era === '收藏' ? `<button type="button" class="gallery-del-btn" data-del="${it.id}" title="删除收藏">✕</button>` : ''}
         </div>`;
     })
     .join('');
 
   listEl.querySelectorAll('.gallery-card').forEach((card) => {
-    card.addEventListener('click', (e) => {
-      if (e.target.closest('.gallery-del-btn')) return;
-      const id = card.dataset.id;
-      if (card.dataset.saved === '1') {
-        const hit = loadSavedCampaigns().find((x) => x.id === id);
-        if (hit && hit.payload) {
-          applyCustomJson(hit.payload).then(() => {
-            state.march.activeDemoId = id;
-            renderGalleryList();
-          });
-          showToast(`已载入收藏：${hit.title}`);
-        }
-      } else {
-        loadDemoCampaign(id);
-      }
-    });
-  });
-
-  listEl.querySelectorAll('.gallery-del-btn').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const delId = btn.dataset.del;
-      const next = loadSavedCampaigns().filter((x) => x.id !== delId);
-      localStorage.setItem(BOOKMARK_STORAGE_KEY, JSON.stringify(next));
-      renderGalleryList();
-      showToast('已移除收藏');
-    });
+    card.addEventListener('click', () => loadDemoCampaign(card.dataset.id));
   });
 }
 
@@ -4208,7 +4146,7 @@ function bindUI() {
     syncTerrain();
   });
 
-  // 战史图库时代标签切换 + 收藏/导出 + JSON 标绘
+  // 战史图库时代标签切换 + 导出 + JSON 标绘
   document.querySelectorAll('#galleryTabs .gallery-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.galleryEra = btn.dataset.era || '全部';
@@ -4216,7 +4154,6 @@ function bindUI() {
       renderGalleryList();
     });
   });
-  document.getElementById('marchSaveBtn')?.addEventListener('click', saveCurrentCampaignBookmark);
   document.getElementById('marchExportBtn')?.addEventListener('click', exportCurrentCampaignJson);
   document.getElementById('execJsonBtn').addEventListener('click', () => {
     state.march.activeDemoId = '';
