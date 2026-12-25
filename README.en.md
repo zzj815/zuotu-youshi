@@ -46,7 +46,7 @@ Reading physical editions of *Shiji* (`史记`) and *Zizhi Tongjian* (`资治通
 
 ## Highlights
 
-- **6 Historical Terrain Themes**: Four zero-building relief themes (`Blue-Green`, `Natural`, `Parchment`, `Dark Ink`), plus `Shaded Relief Pro` (Esri Z13 hillshade + natural landcover only) and `Vintage Satellite` (desaturated, glare-suppressed close-up terrain).
+- **6 Historical Terrain Themes + Spring & Autumn to Modern Timeline (770 BCE – 1948 CE)**: Four zero-building relief themes (`Blue-Green`, `Natural`, `Parchment`, `Dark Ink`), plus `Shaded Relief Pro` and `Vintage Satellite`; ships with an original **4-phase Spring & Autumn point-settlement schematic atlas (57 verified capitals, cities & battlefields)** and an opt-in **5-era Ancient Yellow River / Ancient Ji & Yunmeng Marsh highlight layer** (off by default).
 - **Paste-to-Replay (`Ctrl+V`) & Total-War-Style 2.5D Figurines**:
   - **8 Original Chinese Wargame Miniatures (63 KB total)**: Imperial palace capital, rammed-earth city gatehouse, stone mountain fortress pass, palisade military camp, mounted halberd general, light cavalry scout, shielded infantry, and multi-deck tower warship—auto-selected by settlement tier & unit type, auto-facing march direction, with dynamic faction banners that flip on capture;
   - **26 Corridors & A\* Ancient-Road Snapping**: Includes Silk Road, Tea-Horse Roads, Qinling/Shu/Taihang mountain passes, and Yangtze river lanes; active routes glow prominently while completed trails dim into the background;
@@ -72,7 +72,7 @@ Open `http://localhost:8090/web-3d/`, load any built-in sample from the collapsi
 
 | Module | Out of the Box | How to Unlock Locally |
 | :--- | :---: | :--- |
-| 6 3D terrain themes, 26 ancient corridors, 8 figurines & 15-campaign gallery | ✅ | Works immediately (also live on GitHub Pages) |
+| 6 3D themes, Spring & Autumn atlas, ancient Yellow River shifts, 26 corridors, 8 figurines & 15-campaign gallery | ✅ | Works immediately (also live on GitHub Pages) |
 | 239 dynastic boundary snapshots & 227 calibrated passes | Optional | Run `python tools-mcp/update_jiangshan.py` (auto-syncs [jiangshan-map](https://github.com/DeanChensj/jiangshan-map), requires Node.js 18+) |
 | CHGIS V6 (15,738 counties, 1820 hydro/roads, towns, Ming stations & Tea-Horse) | Optional | Download from [Harvard Dataverse](https://dataverse.harvard.edu/dataverse/chgis_v6) and run `build_chgis.py`, `build_hydro_and_roads.py` & `build_chgis_extras.py` |
 | Local *Shiji* & *Zizhi Tongjian* FTS5 search with year filter | Optional | Place your legally owned EPUBs in `classics/`, run `build_classics.py` & `add_tongjian_years.py` |

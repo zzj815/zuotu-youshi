@@ -60,23 +60,23 @@
       <!-- 1. 历史年份与朝代 -->
       <section class="panel-section">
         <div class="section-head">
-          <h3>历史纪年（前403 – 1948）</h3>
+          <h3>历史纪年（前770 – 1948）</h3>
           <span id="dynastyLabel" class="mono-gold">秦</span>
         </div>
 
         <div class="year-input-row">
           <button id="prevPhaseBtn" class="btn-subtle btn-xs" title="上一时期">◀</button>
-          <input id="yearNumberInput" type="number" min="-403" max="1948" step="1" value="-206" title="负数代表公元前，如 -206" />
+          <input id="yearNumberInput" type="number" min="-770" max="1948" step="1" value="-206" title="负数代表公元前，如 -632（城濮之战）或 -206" />
           <button id="applyYearBtn" class="btn-gold btn-xs">跳转</button>
           <button id="nextPhaseBtn" class="btn-subtle btn-xs" title="下一时期">▶</button>
         </div>
 
-        <input id="yearSlider" type="range" min="-403" max="1948" step="1" value="-206" />
+        <input id="yearSlider" type="range" min="-770" max="1948" step="1" value="-206" />
         <div class="year-ticks">
-          <span style="left: 0%;" class="tick-left">前403</span>
-          <span style="left: 17.2%;">1 汉</span>
-          <span style="left: 49.3%;">755 唐</span>
-          <span style="left: 75.3%;">1368 明</span>
+          <span style="left: 0%;" class="tick-left">前770</span>
+          <span style="left: 20.2%;">前221 秦</span>
+          <span style="left: 56.1%;">755 唐</span>
+          <span style="left: 78.7%;">1368 明</span>
           <span style="left: 100%;" class="tick-right">1948</span>
         </div>
 
@@ -141,9 +141,9 @@
             <input type="checkbox" id="toggleContours" checked />
             <span>地形等高线</span>
           </label>
-          <label class="toggle-chip">
+          <label class="toggle-chip" title="默认关闭；勾选后高亮显示当期古黄河五期改道、古济水、古淮水及古云梦泽/巨野泽">
             <input type="checkbox" id="toggleAncientHydro" />
-            <span>古河道变迁</span>
+            <span>古黄河/古水系</span>
           </label>
           <label class="toggle-chip">
             <input type="checkbox" id="toggle3DTerrain" checked />

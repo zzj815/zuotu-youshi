@@ -15,6 +15,7 @@ const CHGIS_LAKES_URL = '../data/hydro/chgis_lakes_1820.geojson';
 const MING_ROUTES_URL = '../data/roads/ming_courier_routes.geojson';
 const MOUNTAIN_ROADS_URL = '../data/roads/strategic_mountain_roads.geojson';
 const TAN_ATLAS_INDEX_URL = '../data/tan-atlas/tan_atlas_index.json';
+const CHUNQIU_ATLAS_URL = '../data/chunqiu/chunqiu_atlas.json';
 const CATALOG_URL = '../examples/catalog.json';
 const DEMO_CAMPAIGNS = {
   chencang: '../examples/01_andu_chencang.json',
@@ -238,6 +239,8 @@ const TERRAIN_THEMES = {
 const state = {
   map: null,
   indexData: null,
+  chunqiuData: null,
+  dynasties: [],
   allPhases: [],
   currentYear: -206,
   currentSnapshotFile: null,
@@ -333,7 +336,7 @@ function normalizeYear(y) {
   let n = parseInt(y, 10);
   if (Number.isNaN(n)) return state.currentYear;
   if (n === 0) n = 1;
-  return Math.max(-403, Math.min(1948, n));
+  return Math.max(-770, Math.min(1948, n));
 }
 
 function emptyFC() {
@@ -1630,6 +1633,22 @@ function resolvePlaceByName(name) {
       }
     }
   }
+  if (state.chunqiuData && state.chunqiuData.settlements && state.chunqiuData.settlements.features) {
+    for (const f of state.chunqiuData.settlements.features) {
+      const p = f.properties || {};
+      const anc = p.ancient || '';
+      const shortAnc = anc.split('（')[0];
+      if (anc === q || shortAnc === q || p.modern === q) {
+        return {
+          name: anc,
+          modern: p.modern || '',
+          lon: f.geometry.coordinates[0],
+          lat: f.geometry.coordinates[1],
+          note: p.remark || `春秋名邑 (${formatYear(p.from)}–${formatYear(p.to)})`
+        };
+      }
+    }
+  }
   // 4. 其余古迹名胜精确名 + 精校雄关/战地别名命中（排在 CHGIS/江山精确匹配之后）
   for (let i = 0; i < lmFeats.length; i++) {
     const f = lmFeats[i];
@@ -1783,6 +1802,32 @@ function searchAllPlaces(keyword) {
     }
   }
 
+  // 3b. 搜索春秋名邑与诸侯国都（前770–前404）
+  if (state.chunqiuData && state.chunqiuData.settlements && state.chunqiuData.settlements.features) {
+    for (const f of state.chunqiuData.settlements.features) {
+      const pr = f.properties || {};
+      const anc = pr.ancient || '';
+      const shortAnc = anc.split('（')[0];
+      const mod = pr.modern || '';
+      if (anc.toLowerCase().includes(q) || mod.toLowerCase().includes(q)) {
+        const exact = anc.toLowerCase() === q || shortAnc.toLowerCase() === q;
+        const inEra = y <= -404 && y >= (pr.from ?? -770) && y <= (pr.to ?? -404);
+        pushItem(
+          {
+            name: anc,
+            modern: mod,
+            lon: f.geometry.coordinates[0],
+            lat: f.geometry.coordinates[1],
+            span: `${pr.from}..${pr.to}`,
+            note: pr.remark || `春秋名邑 (${formatYear(pr.from)}–${formatYear(pr.to)})`,
+            tag: pr.capital ? (inEra ? '✓春秋国都' : '春秋国都') : (inEra ? '✓春秋名邑' : '春秋名邑')
+          },
+          exact ? (inEra ? 1 : 3) : (inEra ? 5 : 9)
+        );
+      }
+    }
+  }
+
   // 4. 补充关隘/古战场词典
   for (const p of STRATEGIC_PLACES) {
     const exact = p.name === q || (p.aliases && p.aliases.some((a) => a.toLowerCase() === q));
@@ -1799,18 +1844,19 @@ function searchAllPlaces(keyword) {
 }
 
 // =========================================================================
-// 江山时序历史图层加载
+// 江山时序与春秋历史图层加载
 // =========================================================================
 function findDynastyAndPhase(year) {
-  if (!state.indexData) return { dynasty: null, phase: null };
-  for (const d of state.indexData.dynasties) {
+  const list = state.dynasties || [];
+  if (!list.length) return { dynasty: null, phase: null };
+  for (const d of list) {
     if (year >= d.from && year <= d.to) {
       let ph = d.phases.find((p) => year >= p.from && year <= p.to);
       if (!ph) ph = d.phases[d.phases.length - 1];
       return { dynasty: d, phase: ph };
     }
   }
-  const lastD = state.indexData.dynasties[state.indexData.dynasties.length - 1];
+  const lastD = list[list.length - 1];
   return { dynasty: lastD, phase: lastD.phases[lastD.phases.length - 1] };
 }
 
@@ -1869,6 +1915,80 @@ function filterByAppearVanish(fc, year) {
       return true;
     })
   };
+}
+
+function formatAncientRiverLabel(p) {
+  const raw = String(p.name || '').trim();
+  if (/[\u4e00-\u9fff]/.test(raw)) {
+    return { label: raw, isYellow: raw.includes('黄河') && !raw.includes('废黄河') };
+  }
+  const low = raw.toLowerCase();
+  if (low === 'huang') {
+    if (p.vanish === 11) return { label: '古黄河（先秦–西汉禹河故道）', isYellow: true };
+    if (p.appear === 11 && p.vanish === 1048) return { label: '古黄河（东汉–北宋王景故道）', isYellow: true };
+    if (p.appear === 1048 && p.vanish === 1194) return { label: p.rank === 1 ? '古黄河（北宋–金初北流故道）' : '古黄河支流（北宋–金初）', isYellow: true };
+    if (p.appear === 1194 && p.vanish === 1855) return { label: '古黄河（金元明清夺淮故道）', isYellow: true };
+    if (p.appear === 1194 && p.vanish === 1580) return { label: '古黄河故道（元明分流）', isYellow: true };
+    if (p.appear === 1855) return { label: '黄河现行河道（1855铜瓦厢改道后）', isYellow: true };
+    return { label: '古黄河故道', isYellow: true };
+  }
+  if (low === 'ji') return { label: p.vanish === 1128 ? '古济水（先秦–北宋）' : '古济水（南宋–清）', isYellow: false };
+  if (low === 'huai') return { label: '古淮水（1194夺淮前独流入海）', isYellow: false };
+  if (low === 'si') return { label: '古泗水（夺淮前）', isYellow: false };
+  if (low === 'hai') return { label: '古海河水系', isYellow: false };
+  if (low === 'feihuang') return { label: '废黄河故道（1855后）', isYellow: false };
+  return { label: raw || '', isYellow: false };
+}
+
+// 仅提取具有历史改道/消长时间戳的古河道，避免与常驻高精水系重影
+function filterAncientRiversForYear(fc, year) {
+  if (!fc || !Array.isArray(fc.features)) return emptyFC();
+  const features = [];
+  for (const f of fc.features) {
+    const p = f.properties || {};
+    if (p.appear === undefined && p.vanish === undefined) continue;
+    if (p.appear !== undefined && year < p.appear) continue;
+    if (p.vanish !== undefined && year >= p.vanish) continue;
+    const { label, isYellow } = formatAncientRiverLabel(p);
+    if (!label) continue;
+    features.push({
+      ...f,
+      properties: {
+        ...p,
+        displayName: label,
+        isYellow
+      }
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+function formatAncientLakeLabel(raw) {
+  const map = {
+    'Yunmeng Ze': '古云梦泽',
+    'Juye Ze': '古巨野泽',
+    'Hongze Hu': '洪泽湖（1194夺淮成湖）',
+    'Weishan Hu': '微山湖（1560后）',
+    'Lop Nur': '古罗布泊'
+  };
+  return map[raw] || raw || '';
+}
+
+function filterAncientLakesForYear(fc, year) {
+  if (!fc || !Array.isArray(fc.features)) return emptyFC();
+  const features = [];
+  for (const f of fc.features) {
+    const p = f.properties || {};
+    if (p.appear === undefined && p.vanish === undefined) continue;
+    if (p.appear !== undefined && year < p.appear) continue;
+    if (p.vanish !== undefined && year >= p.vanish) continue;
+    const label = formatAncientLakeLabel(p.name || '');
+    features.push({
+      ...f,
+      properties: { ...p, displayName: label }
+    });
+  }
+  return { type: 'FeatureCollection', features };
 }
 
 function filterCorridors(fc, year) {
@@ -1968,7 +2088,34 @@ async function setHistoricalYear(rawYear) {
   }
 
   let snapData = null;
-  if (phase) {
+  const isChunqiu = Boolean(phase && phase.chunqiuPhase);
+  const isLitePhase = Boolean(phase && phase.isLite);
+
+  if (isChunqiu) {
+    const cp = phase.chunqiuPhase;
+    document.getElementById('snapshotTag').textContent = cp.id;
+    state.currentSnapshotFile = cp.id;
+    snapData = {
+      meta: { caption: cp.caption, note: cp.note, from: cp.from, to: cp.to },
+      polities: cp.polities || emptyFC(),
+      polityLabels: cp.polityLabels || emptyFC(),
+      prefectures: emptyFC(),
+      prefectureLabels: emptyFC()
+    };
+  } else if (isLitePhase) {
+    document.getElementById('snapshotTag').textContent = 'lite-demo';
+    state.currentSnapshotFile = 'lite-demo';
+    snapData = {
+      meta: {
+        caption: '左图右史 · 轻量 3D 沙盘体验模式',
+        note: '已启用 6 套地貌、26 条军事山道、春秋图谱与 Ctrl+V 战史推演；本地运行 python tools-mcp/update_jiangshan.py 可一键解锁 239 期历代疆域。'
+      },
+      polities: emptyFC(),
+      polityLabels: emptyFC(),
+      prefectures: emptyFC(),
+      prefectureLabels: emptyFC()
+    };
+  } else if (phase) {
     document.getElementById('snapshotTag').textContent = phase.snapshot;
     if (state.currentSnapshotFile !== phase.file) {
       showLoading(true, `加载 ${formatYear(year)}（${dynasty.title}）图层...`);
@@ -1999,11 +2146,13 @@ async function setHistoricalYear(rawYear) {
   }
 
   if (state.map) {
-    const rivers = filterByAppearVanish(state.rawRivers, year);
-    const lakes = filterByAppearVanish(state.rawLakes, year);
+    const riverSource = state.rawRivers || (state.chunqiuData && state.chunqiuData.ancientRiversFallback) || null;
+    const rivers = filterAncientRiversForYear(riverSource, year);
+    const lakes = filterAncientLakesForYear(state.rawLakes, year);
     const corridors = filterCorridors(state.rawCorridors, year);
-    const settlements = filterSettlements(state.rawSettlements, year);
-    const chgisFC = filterChgisForYear(year);
+    const settlementSource = isChunqiu && state.chunqiuData ? state.chunqiuData.settlements : state.rawSettlements;
+    const settlements = filterSettlements(settlementSource, year);
+    const chgisFC = isChunqiu ? emptyFC() : filterChgisForYear(year);
     const { passes, sites } = filterLandmarksForYear(state.rawLandmarks, year);
     state.currentSettlements = settlements.features;
     state.currentChgisCount = chgisFC.features.length;
@@ -2018,8 +2167,17 @@ async function setHistoricalYear(rawYear) {
 
     const pCount = snapData ? snapData.polities.features.length : 0;
     const prefCount = snapData ? snapData.prefectures.features.length : 0;
-    document.getElementById('layerStats').textContent =
-      `政权 ${pCount} · 郡县 ${prefCount} · 古县 ${state.currentChgisCount}`;
+    if (isChunqiu) {
+      document.getElementById('layerStats').textContent =
+        `诸侯示意 ${pCount} · 春秋名邑 ${settlements.features.length}`;
+    } else if (isLitePhase) {
+      const mtnCnt = (state.rawMtnRoads && state.rawMtnRoads.features && state.rawMtnRoads.features.length) || 26;
+      const lmCnt = (state.rawLandmarks && state.rawLandmarks.features && state.rawLandmarks.features.length) || 20;
+      document.getElementById('layerStats').textContent = `${mtnCnt} 山道 · ${lmCnt} 雄关`;
+    } else {
+      document.getElementById('layerStats').textContent =
+        `政权 ${pCount} · 郡县 ${prefCount} · 古县 ${state.currentChgisCount}`;
+    }
   }
 }
 
@@ -2420,12 +2578,9 @@ function setBasemap(mode) {
   m.setPaintProperty('layer-hillshade', 'hillshade-highlight-color', theme.hillHighlight);
   m.setPaintProperty('layer-hillshade', 'hillshade-accent-color', theme.hillAccent);
   m.setPaintProperty('layer-hillshade', 'hillshade-exaggeration', theme.hillExag);
-  m.setPaintProperty('layer-rivers-casing', 'line-color', theme.riverCasing);
-  m.setPaintProperty('layer-rivers-line', 'line-color', theme.river);
   m.setPaintProperty('layer-chgis-rivers-casing', 'line-color', theme.riverCasing);
   m.setPaintProperty('layer-chgis-rivers-major', 'line-color', theme.river);
   m.setPaintProperty('layer-chgis-rivers-minor', 'line-color', theme.river);
-  m.setPaintProperty('layer-lakes-fill', 'fill-color', theme.lake);
   m.setPaintProperty('layer-chgis-lakes-fill', 'fill-color', theme.lake);
   const hdWaterOp = theme.hdWaterMaxOpacity !== undefined ? theme.hdWaterMaxOpacity : 0.9;
   if (m.getLayer('layer-hd-water-fill')) {
@@ -2527,6 +2682,7 @@ function syncLayerVisibilities() {
   const polVis = vis('togglePolity');
   m.setLayoutProperty('layer-polity-fill', 'visibility', polVis);
   m.setLayoutProperty('layer-polity-line', 'visibility', polVis);
+  if (m.getLayer('layer-polity-sphere-line')) m.setLayoutProperty('layer-polity-sphere-line', 'visibility', polVis);
   m.setLayoutProperty('layer-polity-label', 'visibility', polVis);
 
   const prefVis = vis('togglePrefecture');
@@ -2551,8 +2707,10 @@ function syncLayerVisibilities() {
 
   const ancHydroVis = vis('toggleAncientHydro');
   m.setLayoutProperty('layer-lakes-fill', 'visibility', ancHydroVis);
+  if (m.getLayer('layer-lakes-label')) m.setLayoutProperty('layer-lakes-label', 'visibility', ancHydroVis);
   m.setLayoutProperty('layer-rivers-casing', 'visibility', ancHydroVis);
   m.setLayoutProperty('layer-rivers-line', 'visibility', ancHydroVis);
+  if (m.getLayer('layer-rivers-label')) m.setLayoutProperty('layer-rivers-label', 'visibility', ancHydroVis);
 
   const roadsVis = vis('toggleRoads');
   m.setLayoutProperty('layer-ming-routes-casing', 'visibility', roadsVis);
@@ -2768,10 +2926,24 @@ function initMap() {
           id: 'layer-polity-line',
           type: 'line',
           source: 'src-polities',
+          filter: ['!=', ['get', 'role'], 'chunqiu_sphere'],
           paint: {
             'line-color': ['coalesce', ['get', 'tint'], '#d94336'],
             'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.4, 8, 2.5],
             'line-opacity': 0.85
+          }
+        },
+        // 春秋点状分封示意虚线轮廓（避免伪造精确线性国界）
+        {
+          id: 'layer-polity-sphere-line',
+          type: 'line',
+          source: 'src-polities',
+          filter: ['==', ['get', 'role'], 'chunqiu_sphere'],
+          paint: {
+            'line-color': ['coalesce', ['get', 'tint'], '#e2c285'],
+            'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.2, 8, 2.0],
+            'line-dasharray': [4, 3],
+            'line-opacity': 0.62
           }
         },
         // 郡 / 州 / 府边界
@@ -2930,13 +3102,33 @@ function initMap() {
             'text-opacity': ['interpolate', ['linear'], ['zoom'], 10.6, 1, 11.5, 0]
           }
         },
-        // 江山时序古河道变迁（默认关闭，研究黄河改道/古云梦泽时一键开启对照）
+        // 古河道变迁与古大泽（默认关闭，开启后以金琥珀色粗带高亮古黄河五期改道，以青碧色区分古济水/古淮水/古云梦泽）
         {
           id: 'layer-lakes-fill',
           type: 'fill',
           source: 'src-lakes',
           layout: { visibility: 'none' },
-          paint: { 'fill-color': '#67e8f9', 'fill-opacity': 0.45 }
+          paint: {
+            'fill-color': '#2dd4bf',
+            'fill-opacity': 0.44,
+            'fill-outline-color': '#0f766e'
+          }
+        },
+        {
+          id: 'layer-lakes-label',
+          type: 'symbol',
+          source: 'src-lakes',
+          layout: {
+            visibility: 'none',
+            'text-field': ['get', 'displayName'],
+            'text-font': ['Open Sans Semibold'],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 4.5, 10.5, 8, 12.5]
+          },
+          paint: {
+            'text-color': '#99f6e4',
+            'text-halo-color': 'rgba(4, 34, 38, 0.94)',
+            'text-halo-width': 1.8
+          }
         },
         {
           id: 'layer-rivers-casing',
@@ -2944,8 +3136,12 @@ function initMap() {
           source: 'src-rivers',
           layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
           paint: {
-            'line-color': 'rgba(10, 38, 64, 0.7)',
-            'line-width': ['interpolate', ['linear'], ['zoom'], 4, 2.6, 9, 5.0]
+            'line-color': ['case', ['==', ['get', 'isYellow'], true], 'rgba(42, 16, 2, 0.92)', 'rgba(4, 42, 46, 0.88)'],
+            'line-width': [
+              'interpolate', ['linear'], ['zoom'],
+              4, ['case', ['==', ['get', 'isYellow'], true], 4.8, 3.2],
+              9, ['case', ['==', ['get', 'isYellow'], true], 8.2, 5.4]
+            ]
           }
         },
         {
@@ -2954,10 +3150,33 @@ function initMap() {
           source: 'src-rivers',
           layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
           paint: {
-            'line-color': '#67e8f9',
-            'line-dasharray': [4, 2],
-            'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.6, 9, 3.2],
-            'line-opacity': 0.92
+            'line-color': ['case', ['==', ['get', 'isYellow'], true], '#ff8c1a', '#2dd4bf'],
+            'line-width': [
+              'interpolate', ['linear'], ['zoom'],
+              4, ['case', ['==', ['get', 'isYellow'], true], 2.8, 1.8],
+              9, ['case', ['==', ['get', 'isYellow'], true], 5.2, 3.4]
+            ],
+            'line-opacity': 0.96
+          }
+        },
+        {
+          id: 'layer-rivers-label',
+          type: 'symbol',
+          source: 'src-rivers',
+          minzoom: 4.5,
+          layout: {
+            visibility: 'none',
+            'symbol-placement': 'line',
+            'symbol-spacing': 280,
+            'text-field': ['get', 'displayName'],
+            'text-font': ['Open Sans Bold'],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 4.5, 11, 8.5, 13.5],
+            'text-max-angle': 35
+          },
+          paint: {
+            'text-color': ['case', ['==', ['get', 'isYellow'], true], '#fef08a', '#ccfbf1'],
+            'text-halo-color': ['case', ['==', ['get', 'isYellow'], true], 'rgba(54, 22, 4, 0.96)', 'rgba(4, 34, 38, 0.95)'],
+            'text-halo-width': 2.0
           }
         },
         // CHGIS 官方古代全国官道/驿路网（拉近至 Z6.2 清晰浮现穿山通谷路径）
@@ -3689,7 +3908,9 @@ function initMap() {
         sub: state.currentDynasty ? `朝代：${state.currentDynasty.title}` : '',
         lon: e.lngLat.lng,
         lat: e.lngLat.lat,
-        note: '点击任意城邑红点/白点可查看古今地名与建置说明。'
+        note: p.role === 'chunqiu_sphere'
+          ? '春秋点状分封势力范围示意（非实测线性国界）；细部城邑可点击城点或右上角「谭」对照谭图第1册。'
+          : '点击任意城邑红点/白点可查看古今地名与建置说明。'
       });
     }
   });
@@ -3796,7 +4017,7 @@ async function bootstrapAtlasData() {
   showLoading(true, '加载 3D 山川与历史图层...');
   try {
     const safeFetch = (u) => fetch(u).catch(() => null);
-    const [idxResp, rivResp, lakeResp, corrResp, setResp, chgisResp, lmResp, cRivResp, cLakeResp, mingRtResp, mtnRdResp] = await Promise.all([
+    const [idxResp, rivResp, lakeResp, corrResp, setResp, chgisResp, lmResp, cRivResp, cLakeResp, mingRtResp, mtnRdResp, cqResp] = await Promise.all([
       safeFetch(`${GEOJSON_BASE}/index.json`),
       safeFetch(`${GEOJSON_BASE}/modern/rivers.geojson`),
       safeFetch(`${GEOJSON_BASE}/modern/lakes.geojson`),
@@ -3807,7 +4028,8 @@ async function bootstrapAtlasData() {
       safeFetch(CHGIS_RIVERS_URL),
       safeFetch(CHGIS_LAKES_URL),
       safeFetch(MING_ROUTES_URL),
-      safeFetch(MOUNTAIN_ROADS_URL)
+      safeFetch(MOUNTAIN_ROADS_URL),
+      safeFetch(CHUNQIU_ATLAS_URL)
     ]);
 
     const hasJiangshan = Boolean(idxResp && idxResp.ok);
@@ -3817,6 +4039,9 @@ async function bootstrapAtlasData() {
       if (lakeResp && lakeResp.ok) state.rawLakes = await lakeResp.json();
       if (corrResp && corrResp.ok) state.rawCorridors = await corrResp.json();
       if (setResp && setResp.ok) state.rawSettlements = await setResp.json();
+    }
+    if (cqResp && cqResp.ok) {
+      state.chunqiuData = await cqResp.json();
     }
     if (chgisResp && chgisResp.ok) {
       const chgisData = await chgisResp.json();
@@ -3886,36 +4111,53 @@ async function bootstrapAtlasData() {
 
     const sel = document.getElementById('dynastySelect');
     sel.innerHTML = '';
+    state.dynasties = [];
     state.allPhases = [];
+
+    if (state.chunqiuData && Array.isArray(state.chunqiuData.phases) && state.chunqiuData.phases.length) {
+      state.dynasties.push({
+        key: 'chunqiu',
+        title: '春秋',
+        from: -770,
+        to: -404,
+        phases: state.chunqiuData.phases.map((cp) => ({
+          snapshot: cp.id,
+          from: cp.from,
+          to: cp.to,
+          chunqiuPhase: cp
+        }))
+      });
+    }
+
     if (hasJiangshan && state.indexData && Array.isArray(state.indexData.dynasties)) {
       for (const d of state.indexData.dynasties) {
-        const opt = document.createElement('option');
-        opt.value = d.key;
-        opt.textContent = `${d.title}（${formatYear(d.from)} – ${formatYear(d.to)}）`;
-        sel.appendChild(opt);
-        for (const ph of d.phases) {
-          state.allPhases.push({ dynasty: d, phase: ph });
-        }
+        state.dynasties.push(d);
       }
     } else {
+      state.dynasties.push({
+        key: 'lite',
+        title: '轻量沙盘',
+        from: -403,
+        to: 1948,
+        phases: [{ snapshot: 'lite-demo', from: -403, to: 1948, isLite: true }]
+      });
+    }
+
+    for (const d of state.dynasties) {
       const opt = document.createElement('option');
-      opt.value = 'lite';
-      opt.textContent = '轻量 3D 沙盘模式（零配置体验）';
+      opt.value = d.key;
+      opt.textContent = d.key === 'lite'
+        ? '轻量 3D 沙盘模式（前 403 年 – 1948 年）'
+        : `${d.title}（${formatYear(d.from)} – ${formatYear(d.to)}）`;
       sel.appendChild(opt);
+      for (const ph of d.phases) {
+        state.allPhases.push({ dynasty: d, phase: ph });
+      }
     }
 
     const params = new URLSearchParams(window.location.search);
     const yearParam = params.get('year');
     await setHistoricalYear(yearParam !== null && yearParam !== '' ? yearParam : -206);
-
-    if (!hasJiangshan) {
-      document.getElementById('bannerTitle').textContent = '左图右史 · 轻量 3D 沙盘体验模式';
-      document.getElementById('bannerSummary').textContent =
-        '已启用 6 套地貌、20 条军事山道与 Ctrl+V 战史推演；本地运行 python tools-mcp/update_jiangshan.py 可一键解锁 239 期历代疆域。';
-      document.getElementById('dynastyLabel').textContent = '轻量模式';
-      document.getElementById('snapshotTag').textContent = 'lite-demo';
-      document.getElementById('layerStats').textContent = `20 山道 · ${state.rawLandmarks.features.length} 雄关`;
-    }
 
     await initCampaignGallery();
     const demoParam = params.get('demo');
@@ -4000,7 +4242,7 @@ function bindUI() {
   });
 
   document.getElementById('dynastySelect').addEventListener('change', (e) => {
-    const d = state.indexData && state.indexData.dynasties.find((item) => item.key === e.target.value);
+    const d = (state.dynasties || []).find((item) => item.key === e.target.value);
     if (d) setHistoricalYear(d.from);
   });
 
@@ -4077,7 +4319,12 @@ function bindUI() {
 
   // 图层开关
   ['togglePolity', 'togglePrefecture', 'toggleHydro', 'toggleRoads', 'toggleCorridor', 'toggleSettlement', 'toggleChgis', 'toggleLandmarks', 'toggleContours', 'toggleAncientHydro', 'toggle3DTerrain'].forEach((id) => {
-    document.getElementById(id).addEventListener('change', syncLayerVisibilities);
+    document.getElementById(id).addEventListener('change', (e) => {
+      syncLayerVisibilities();
+      if (id === 'toggleAncientHydro' && e.target.checked) {
+        showToast('已高亮当期古黄河故道（橙金）与古济/淮水、古云梦泽/巨野泽（青碧）', 3200);
+      }
+    });
   });
 
   // 测距尺按钮
