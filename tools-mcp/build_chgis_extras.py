@@ -27,8 +27,9 @@ OUT_TEAHORSE = os.path.join(ROOT, "data", "roads", "teahorse_routes.geojson")
 
 
 def read_dbf(path):
-    """兼容 UTF-8 与 GBK 编码的零依赖 DBF 读取器。"""
-    encoding = "gbk" if "gbk" in os.path.basename(path).lower() else "utf-8"
+    """兼容 UTF-8 与 GBK 编码的零依赖 DBF 读取器（自动兼容复旦 V4 与哈佛 V6）。"""
+    bn = os.path.basename(path).lower()
+    prefer_gbk = "gbk" in bn or "v4_" in bn
     rows = []
     with open(path, "rb") as f:
         hdr = f.read(32)
@@ -53,10 +54,16 @@ def read_dbf(path):
             for nm, flen in fields:
                 raw = rec[off : off + flen]
                 off += flen
-                try:
-                    val = raw.decode(encoding).strip()
-                except UnicodeDecodeError:
-                    val = raw.decode("utf-8", "ignore").strip()
+                if prefer_gbk:
+                    try:
+                        val = raw.decode("gbk").strip()
+                    except UnicodeDecodeError:
+                        val = raw.decode("utf-8", "ignore").strip()
+                else:
+                    try:
+                        val = raw.decode("utf-8").strip()
+                    except UnicodeDecodeError:
+                        val = raw.decode("gbk", "ignore").strip()
                 row[nm] = val
             rows.append(row)
     return rows
@@ -231,11 +238,11 @@ def run_ingest(search_dir=CHGIS_DIR, db_path=CHGIS_DB, teahorse_out=OUT_TEAHORSE
     matched_files = []
     for dbf in all_dbfs:
         bn = os.path.basename(dbf).lower()
-        if "1820_twn_pts" in bn:
+        if "1820_twn_pts" in bn or ("1820" in bn and "town" in bn):
             recs = ingest_point_layer(dbf, "town", "集镇", 1644, 1911, "CHGIS 1820 集镇")
             extra_recs.extend(recs)
             matched_files.append((dbf, len(recs)))
-        elif "1911_twn_pts" in bn:
+        elif "1911_twn_pts" in bn or ("1911" in bn and "town" in bn):
             recs = ingest_point_layer(dbf, "town", "集镇", 1820, 1911, "CHGIS 1911 集镇")
             extra_recs.extend(recs)
             matched_files.append((dbf, len(recs)))
