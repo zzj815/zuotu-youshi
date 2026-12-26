@@ -1,0 +1,34 @@
+{
+  "title": "书生破金 · 采石之战（1161年）",
+  "year": 1161,
+  "summary": "金海陵王完颜亮亲率大军南下企图一举灭宋，宋江淮守军崩溃之际，文臣虞允文奉命赴采石犒师，毅然收拢散兵一万八千，以海鳅车船配霹雳炮在采石矶江面大破金军渡江船队，彻底粉碎完颜亮渡江企图。",
+  "camera": { "lon": 118.4, "lat": 32.15, "zoom": 7.4, "pitch": 54, "bearing": 0 },
+  "places": [
+    { "name": "寿春", "modern": "今安徽寿县", "lon": 116.7771, "lat": 32.5757, "faction": "金", "color": "#f59e0b", "piece": "city", "role": "金军渡淮前沿", "note": "完颜亮亲率主力自开封南下，由寿春渡淮直插淮南" },
+    { "name": "庐州", "modern": "今安徽合肥", "lon": 117.2765, "lat": 31.8645, "faction": "金", "color": "#f59e0b", "piece": "city", "role": "宋军溃退要地", "note": "宋将王权闻风弃庐州南逃，淮西门户洞开" },
+    { "name": "和州", "modern": "今安徽和县", "lon": 118.3611, "lat": 31.7142, "faction": "金", "color": "#f59e0b", "piece": "camp", "role": "完颜亮渡江大营", "note": "金军进抵和州江北岸，完颜亮筑高台督战企图强渡采石" },
+    { "name": "采石矶", "modern": "今安徽马鞍山长江东岸矶头", "lon": 118.4593, "lat": 31.6506, "faction": "南宋", "color": "#38bdf8", "piece": "pass", "role": "长江天险矶头", "note": "峭壁直插江心，虞允文以书生督水师车船霹雳炮大破金军" },
+    { "name": "建康", "modern": "今江苏南京", "lon": 118.769, "lat": 32.0526, "faction": "南宋", "color": "#38bdf8", "piece": "capital", "role": "南宋行都门户", "note": "采石一旦失守，建康与临安俱危" },
+    { "name": "镇江", "modern": "今江苏镇江", "lon": 119.4443, "lat": 32.2065, "faction": "南宋", "color": "#38bdf8", "piece": "city", "role": "下游江防重镇", "note": "虞允文采石捷后兼程赴镇江布防，扼瓜洲渡口" },
+    { "name": "瓜洲", "modern": "今江苏扬州邗江瓜洲", "lon": 119.39, "lat": 32.26, "faction": "金", "color": "#f59e0b", "piece": "camp", "role": "金帝遇弑处", "note": "完颜亮采石受挫东移瓜洲督渡，军中内变被耶律元宜弑于龟山寺" }
+  ],
+  "frontlines": [
+    { "name": "长江南岸江防线（南宋）", "color": "#38bdf8", "breachAt": null, "points": ["采石矶", "建康", "镇江"] }
+  ],
+  "routes": [
+    { "name": "完颜亮南下 · 破淮西抵和州", "faction": "金", "commander": "金海陵王完颜亮", "troops": "金军南征主力（号称六十万）", "style": "main", "unit": "cavalry", "snapRoad": false, "curve": 0.08, "color": "#f59e0b", "start": 0.04, "end": 0.45, "stops": ["寿春", "庐州", "和州"] },
+    { "name": "金军强渡长江 · 冲击采石矶", "faction": "金", "commander": "完颜亮督渡", "troops": "平底战船数百艘强渡", "style": "flank", "unit": "ship", "snapRoad": false, "curve": 0.04, "color": "#ef4444", "start": 0.46, "end": 0.62, "stops": ["和州", "采石矶"] },
+    { "name": "虞允文江面迎击 · 车船破金并驰防镇江", "faction": "南宋", "commander": "虞允文", "troops": "海鳅车船与散卒一万八千", "style": "main", "unit": "ship", "snapRoad": false, "curve": 0.06, "color": "#38bdf8", "start": 0.35, "end": 0.90, "stops": ["建康", "采石矶", "建康", "镇江"] },
+    { "name": "完颜亮受挫东移 · 瓜洲军变身亡", "faction": "金", "commander": "完颜亮", "troops": "强行移师瓜洲", "style": "retreat", "unit": "general", "snapRoad": false, "curve": 0.08, "color": "#fb923c", "start": 0.66, "end": 0.96, "stops": ["和州", "瓜洲"] }
+  ],
+  "events": [
+    { "t": 0.30, "type": "capture", "place": "庐州", "faction": "金", "title": "王权弃守·淮西失陷", "date": "1161年十月", "detail": "据《宋史·虞允文传》：宋建康都统制王权不战弃庐州退守采石，金军长驱直抵和州江岸。", "color": "#f59e0b" },
+    { "t": 0.60, "type": "fire", "place": "采石矶", "faction": "南宋", "title": "采石江面大捷·霹雳炮焚金舟", "date": "1161年十一月乙未", "detail": "中书舍人虞允文以文臣身份临危督战，以海鳅踏车战船冲阵并齐射纸壳火药霹雳炮，金军平底船尽沉，歼金兵数千。", "color": "#38bdf8" },
+    { "t": 0.94, "type": "ambush", "place": "瓜洲", "faction": "金", "title": "瓜洲军变·完颜亮遇弑", "date": "1161年十一月乙未后半月", "detail": "完颜亮东移瓜洲强令三日渡江，适闻金世宗已于辽阳即位，部将耶律元宜发动兵变弑完颜亮，金军全线北撤。", "color": "#ef4444" }
+  ],
+  "beats": [
+    { "t": 0.04, "date": "1161年秋", "label": "第一幕", "title": "完颜亮南侵，淮西门户洞开", "detail": "金帝完颜亮倾国南下，淮西宋将王权怯战败逃，金军直抵和州长江北岸，南宋朝野震动、高宗几乎再次航海避敌。" },
+    { "t": 0.45, "date": "1161年十一月初八", "label": "第二幕", "title": "虞允文临危受命，采石大破金舟", "detail": "奉旨犒师的文官虞允文抵达采石矶，收拢无主散军一万八千，布阵五队以高大车船撞沉金军平底小舟，并以霹雳炮火攻重创金师。" },
+    { "t": 0.72, "date": "1161年十一月下旬", "label": "第三幕", "title": "驰防镇江，瓜洲兵变定局", "detail": "虞允文料定完颜亮必东趋瓜洲，连夜驰赴镇江严阵以待；金军屡挫且后院起火，完颜亮于瓜洲遇弑，南宋转危为安。" }
+  ]
+}

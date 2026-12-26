@@ -1,0 +1,39 @@
+{
+  "title": "退避三舍 · 城濮之战（前632年）",
+  "year": -632,
+  "summary": "楚成王围宋，晋文公出兵救宋却不直趋商丘，而是先攻楚盟友曹、卫诱楚回援；遇楚将子玉主力后兑现流亡诺言主动「退避三舍」至城濮，以伪遁诱敌两翼合击大破楚师，随即践土会盟称霸中原。",
+  "camera": { "lon": 114.6, "lat": 35.15, "zoom": 6.4, "pitch": 48, "bearing": 0 },
+  "places": [
+    { "name": "翼（绛）", "modern": "今山西翼城东南", "lon": 111.7991, "lat": 35.6735, "faction": "晋", "color": "#3b82f6", "piece": "capital", "role": "晋国国都", "note": "晋文公作三军，率狐偃、先轸、郤溱出师救宋" },
+    { "name": "温", "modern": "今河南温县西南", "lon": 112.9507, "lat": 34.9106, "faction": "晋", "color": "#3b82f6", "piece": "city", "role": "南阳渡河基地", "note": "晋师自南阳渡河东进之战略前哨" },
+    { "name": "五鹿", "modern": "今河南濮阳东南", "lon": 115.0365, "lat": 35.8688, "faction": "卫", "color": "#a855f7", "piece": "city", "role": "卫国北境要邑", "note": "晋文公先拔五鹿，震动亲楚之卫国" },
+    { "name": "楚丘", "modern": "今河南滑县东", "lon": 114.7091, "lat": 35.5351, "faction": "卫", "color": "#a855f7", "piece": "city", "role": "卫国都城", "note": "卫成公出奔楚，晋执曹伯、分曹卫之田以畀宋人" },
+    { "name": "陶丘", "modern": "今山东定陶西北", "lon": 115.5524, "lat": 35.0895, "faction": "曹", "color": "#a855f7", "piece": "city", "role": "曹国国都", "note": "晋文公攻破曹都，迫使楚军放弃围宋北上驰援" },
+    { "name": "商丘", "modern": "今河南商丘", "lon": 115.6461, "lat": 34.4477, "faction": "宋", "color": "#f59e0b", "piece": "capital", "role": "宋都告急", "note": "楚成王与子玉合陈蔡郑许围宋，宋人告急于晋" },
+    { "name": "城濮", "modern": "今山东鄄城北旧城镇", "lon": 115.5036, "lat": 35.6729, "faction": "晋", "color": "#3b82f6", "piece": "camp", "role": "决战古战场", "note": "晋师退避三舍（九十里）次于城濮，胥臣蒙马虎皮破陈蔡、栾枝曳柴伪遁诱子玉中军" },
+    { "name": "申", "modern": "今河南南阳", "lon": 112.5357, "lat": 33.0016, "faction": "楚", "color": "#a855f7", "piece": "city", "role": "楚北伐基地", "note": "楚成王撤归申邑，戒子玉勿与晋争锋，子玉刚愎不从" },
+    { "name": "践土", "modern": "今河南原阳西南", "lon": 113.75, "lat": 34.96, "faction": "周", "color": "#e2c285", "piece": "camp", "role": "践土会盟", "note": "前632年五月，晋文公献楚俘于周襄王，受册命为侯伯" }
+  ],
+  "frontlines": [
+    { "name": "曹卫防线（楚国中原北翼）", "color": "#a855f7", "breachAt": 0.44, "points": ["楚丘", "陶丘", "商丘"] }
+  ],
+  "routes": [
+    { "name": "晋军东出 · 伐卫侵曹", "faction": "晋", "commander": "晋文公·先轸", "troops": "晋三军（战车七百乘）", "style": "main", "unit": "general", "snapRoad": false, "curve": 0.08, "color": "#3b82f6", "start": 0.04, "end": 0.45, "stops": ["翼（绛）", "温", "五鹿", "楚丘", "陶丘"] },
+    { "name": "楚军围宋 · 子玉北追", "faction": "楚", "commander": "令尹子玉", "troops": "楚申息之师及陈蔡联军", "style": "main", "unit": "infantry", "snapRoad": false, "curve": 0.08, "color": "#a855f7", "start": 0.12, "end": 0.68, "stops": ["申", "商丘", "陶丘", "城濮"] },
+    { "name": "晋师退避三舍 · 城濮决战", "faction": "晋", "commander": "晋文公·狐偃", "troops": "晋齐秦宋联军", "style": "flank", "unit": "cavalry", "snapRoad": false, "curve": 0.06, "color": "#2563eb", "start": 0.46, "end": 0.72, "stops": ["陶丘", "城濮"] },
+    { "name": "楚师败退 · 子玉羞愤自尽", "faction": "楚", "commander": "子玉残部", "troops": "唯中军全师退归", "style": "retreat", "unit": "infantry", "snapRoad": false, "curve": 0.08, "color": "#c084fc", "start": 0.74, "end": 0.90, "stops": ["城濮", "商丘", "申"] },
+    { "name": "晋文公西返 · 践土受命称霸", "faction": "晋", "commander": "晋文公重耳", "troops": "献楚俘驷介百乘", "style": "main", "unit": "general", "snapRoad": false, "curve": 0.06, "color": "#f59e0b", "start": 0.76, "end": 0.98, "stops": ["城濮", "践土"] }
+  ],
+  "events": [
+    { "t": 0.34, "type": "capture", "place": "楚丘", "faction": "晋", "title": "晋伐卫克五鹿楚丘", "date": "前632年春", "detail": "《史记·晋世家》：晋文公侵曹伐卫，取五鹿，以报旧怨并迫楚解宋围。", "color": "#3b82f6" },
+    { "t": 0.44, "type": "capture", "place": "陶丘", "faction": "晋", "title": "晋军破曹执曹伯", "date": "前632年三月", "detail": "晋军攻克曹都陶丘，楚令尹子玉怒而释宋围、率师北上索战。", "color": "#3b82f6" },
+    { "t": 0.70, "type": "clash", "place": "城濮", "faction": "晋", "title": "城濮决战·大破楚师", "date": "前632年四月己巳", "detail": "晋文公先退避三舍（九十里）报楚成王旧恩；决战时胥臣以虎皮蒙马破楚右翼陈蔡军，栾枝曳柴伪遁诱楚左翼深入，先轸与狐毛夹击大破楚师。", "color": "#ef4444" },
+    { "t": 0.96, "type": "capture", "place": "践土", "faction": "晋", "title": "践土之盟·晋文称霸", "date": "前632年五月", "detail": "晋文公作王宫于践土，献楚俘于周襄王，襄王策命晋文公为侯伯，赐大辂彤弓，霸业大成。", "color": "#f59e0b" }
+  ],
+  "beats": [
+    { "t": 0.04, "date": "前632年春", "label": "第一幕", "title": "楚围宋都，晋行「围魏救赵」先声", "detail": "楚成王联陈蔡郑许围宋，晋文公采纳先轸之策，不直救商丘而东伐亲楚之卫、曹，拉长楚军补给线。" },
+    { "t": 0.44, "date": "前632年三月", "label": "第二幕", "title": "晋克曹都，退避三舍诱敌", "detail": "楚令尹子玉不听楚成王劝阻北上索战；晋文公践行流亡楚国时之诺，连退九十里（三舍）次于城濮，既得大义又骄楚心。" },
+    { "t": 0.68, "date": "前632年四月", "label": "第三幕", "title": "虎皮破翼，曳柴伪遁大胜", "detail": "晋军先击溃楚军薄弱两翼陈蔡军，再以战车曳柴扬尘佯退，诱楚将子西陷入先轸与狐毛两面合围，楚军大败。" },
+    { "t": 0.88, "date": "前632年五月", "label": "第四幕", "title": "践土会盟，奠定晋楚百年争霸格局", "detail": "晋文公于践土朝觐周襄王并主盟诸侯，子玉羞愤自尽，晋国由此开启长达百余年的中原霸权。" }
+  ]
+}

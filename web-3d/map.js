@@ -16,6 +16,7 @@ const MING_ROUTES_URL = '../data/roads/ming_courier_routes.geojson';
 const MOUNTAIN_ROADS_URL = '../data/roads/strategic_mountain_roads.geojson';
 const TAN_ATLAS_INDEX_URL = '../data/tan-atlas/tan_atlas_index.json';
 const CHUNQIU_ATLAS_URL = '../data/chunqiu/chunqiu_atlas.json';
+const PREQIN_EARLY_URL = '../data/chunqiu/preqin_early.json';
 const CATALOG_URL = '../examples/catalog.json';
 const DEMO_CAMPAIGNS = {
   chencang: '../examples/01_andu_chencang.json',
@@ -32,7 +33,14 @@ const DEMO_CAMPAIGNS = {
   yinping: '../examples/12_yinping_raid.json',
   feishui: '../examples/13_feishui_battle.json',
   caizhou: '../examples/14_caizhou_night_raid.json',
-  zhangqian: '../examples/15_zhangqian_silkroad.json'
+  zhangqian: '../examples/15_zhangqian_silkroad.json',
+  chengpu: '../examples/16_chengpu_battle.json',
+  xiao: '../examples/17_xiao_ambush.json',
+  boju: '../examples/18_boju_battle.json',
+  caishi: '../examples/19_caishi_battle.json',
+  diaoyucheng: '../examples/20_diaoyucheng_siege.json',
+  beijing1449: '../examples/21_beijing_defense_1449.json',
+  sarhu: '../examples/22_sarhu_battle.json'
 };
 // 主 DEM 源：Mapterhorn（Copernicus 30m 512px 无损 WebP Terrarium，秦岭/巴蜀深谷锐度显著优于 SRTM）
 const MAPTERHORN_DEM_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
@@ -240,6 +248,7 @@ const state = {
   map: null,
   indexData: null,
   chunqiuData: null,
+  preqinEarlyData: null,
   dynasties: [],
   allPhases: [],
   currentYear: -206,
@@ -300,6 +309,8 @@ const state = {
     eventMarkers: [],
     showUnits: true,
     showFrontlines: true,
+    showElevation: true,
+    elevProfile: null,
     lastBeatIdx: -1,
     lastRenderMs: 0,
     lastFrontlineSig: '',
@@ -336,7 +347,7 @@ function normalizeYear(y) {
   let n = parseInt(y, 10);
   if (Number.isNaN(n)) return state.currentYear;
   if (n === 0) n = 1;
-  return Math.max(-770, Math.min(1948, n));
+  return Math.max(-1600, Math.min(1948, n));
 }
 
 function emptyFC() {
@@ -602,10 +613,14 @@ function updateMeasureDisplay() {
   if (!statsEl) return;
   if (pts.length === 0) {
     statsEl.textContent = '请在地图上依次点击起点与途经点...';
+    const mw = document.getElementById('measureElevWrap');
+    if (mw) mw.classList.add('hidden');
     return;
   }
   if (pts.length === 1) {
     statsEl.innerHTML = `已定起点 <strong>${pts[0][0].toFixed(2)}°E, ${pts[0][1].toFixed(2)}°N</strong>，请继续点击下一处。`;
+    const mw = document.getElementById('measureElevWrap');
+    if (mw) mw.classList.add('hidden');
     return;
   }
 
@@ -626,6 +641,282 @@ function updateMeasureDisplay() {
     折合：<strong>约 ${modernLi} 华里</strong>（汉唐古尺约 ${hanTangLi} 里）<br/>
     大军步兵/辎重：<strong>约 ${footDaysMin}–${footDaysMax} 天</strong> · 轻骑急行：<strong>约 ${cavDays} 天</strong>
   `;
+  renderMeasureElevationProfile(pts);
+}
+
+// =========================================================================
+// 实时 3D 地形海拔剖面图（直接采样 MapLibre 实测 DEM 高程，零每帧轮询）
+// =========================================================================
+function sampleLineElevationProfile(coords, stopLabels = [], sampleCount = 60) {
+  if (!state.map || !Array.isArray(coords) || coords.length < 2) return null;
+  const cum = [0];
+  for (let i = 1; i < coords.length; i++) {
+    cum.push(cum[i - 1] + haversineKm(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]));
+  }
+  const totalKm = cum[cum.length - 1];
+  if (totalKm <= 0.05) return null;
+
+  const samples = [];
+  let validCount = 0;
+  for (let k = 0; k <= sampleCount; k++) {
+    const frac = k / sampleCount;
+    const dist = frac * totalKm;
+    let seg = 0;
+    while (seg < cum.length - 2 && cum[seg + 1] < dist) seg++;
+    const segLen = Math.max(1e-6, cum[seg + 1] - cum[seg]);
+    const r = Math.max(0, Math.min(1, (dist - cum[seg]) / segLen));
+    const lon = coords[seg][0] + (coords[seg + 1][0] - coords[seg][0]) * r;
+    const lat = coords[seg][1] + (coords[seg + 1][1] - coords[seg][1]) * r;
+    let ele = null;
+    try {
+      const raw = state.map.queryTerrainElevation([lon, lat], { exaggerated: false });
+      if (typeof raw === 'number' && Number.isFinite(raw)) {
+        ele = Math.max(0, Math.round(raw));
+        validCount++;
+      }
+    } catch (_) {}
+    samples.push({ frac, dist, lon, lat, ele });
+  }
+  if (validCount < 2) return { pending: true, totalKm };
+
+  // 线性补齐个别尚未解码瓦片的空值点
+  for (let i = 0; i < samples.length; i++) {
+    if (samples[i].ele !== null) continue;
+    let l = i - 1;
+    while (l >= 0 && samples[l].ele === null) l--;
+    let r = i + 1;
+    while (r < samples.length && samples[r].ele === null) r++;
+    if (l >= 0 && r < samples.length) {
+      const ratio = (i - l) / (r - l);
+      samples[i].ele = Math.round(samples[l].ele + (samples[r].ele - samples[l].ele) * ratio);
+    } else if (l >= 0) {
+      samples[i].ele = samples[l].ele;
+    } else if (r < samples.length) {
+      samples[i].ele = samples[r].ele;
+    } else {
+      samples[i].ele = 0;
+    }
+  }
+
+  let minEle = Infinity;
+  let maxEle = -Infinity;
+  let peakIdx = 0;
+  let totalClimb = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const e = samples[i].ele;
+    if (e < minEle) minEle = e;
+    if (e > maxEle) {
+      maxEle = e;
+      peakIdx = i;
+    }
+    if (i > 0 && e > samples[i - 1].ele) {
+      totalClimb += e - samples[i - 1].ele;
+    }
+  }
+
+  // 把途经地名映射到距离百分比上（优先使用精确 stopCumDist frac，否则按经纬度最近点匹配）
+  const stops = [];
+  for (const st of stopLabels || []) {
+    if (!st || !st.name) continue;
+    if (typeof st.frac === 'number' && Number.isFinite(st.frac)) {
+      const idx = Math.min(samples.length - 1, Math.max(0, Math.round(st.frac * (samples.length - 1))));
+      stops.push({ name: st.name, frac: Math.max(0, Math.min(1, st.frac)), ele: samples[idx].ele });
+      continue;
+    }
+    let bestD = Infinity;
+    let bestFrac = 0;
+    let bestEle = minEle;
+    for (const sp of samples) {
+      const d = Math.hypot(sp.lon - st.lon, sp.lat - st.lat);
+      if (d < bestD) {
+        bestD = d;
+        bestFrac = sp.frac;
+        bestEle = sp.ele;
+      }
+    }
+    stops.push({ name: st.name, frac: bestFrac, ele: bestEle });
+  }
+
+  return {
+    pending: validCount < Math.floor(sampleCount * 0.65),
+    samples,
+    totalKm,
+    minEle,
+    maxEle,
+    peakIdx,
+    totalClimb,
+    stops
+  };
+}
+
+function renderElevationProfileSvg(container, prof, opts = {}) {
+  if (!container) return;
+  if (!prof || prof.pending && !prof.samples) {
+    container.innerHTML = `<div class="elev-head"><strong>${opts.title || '3D 地形海拔剖面'}</strong><span>正在采样 3D 地形高程…</span></div>`;
+    container.classList.remove('hidden');
+    return;
+  }
+  const W = 560;
+  const H = opts.compact ? 54 : 68;
+  const padL = 6;
+  const padR = 6;
+  const padT = 13;
+  const padB = opts.compact ? 8 : 15;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const minE = prof.minEle;
+  const maxE = Math.max(minE + 80, prof.maxEle);
+  const spanE = maxE - minE;
+  const toX = (frac) => padL + frac * plotW;
+  const toY = (ele) => padT + (1 - (ele - minE) / spanE) * plotH;
+
+  const linePts = prof.samples.map((s) => `${toX(s.frac).toFixed(1)},${toY(s.ele).toFixed(1)}`).join(' ');
+  const areaPath = `M ${toX(0).toFixed(1)},${(padT + plotH).toFixed(1)} L ${linePts} L ${toX(1).toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+  const peak = prof.samples[prof.peakIdx];
+  const peakX = toX(peak.frac);
+  const peakY = toY(peak.ele);
+  const accent = opts.color || '#e2c285';
+  const gradId = opts.gradId || 'elevGradMain';
+
+  // 过滤过密途经地名避免文字重叠
+  let lastStopX = -999;
+  const stopSvg = [];
+  if (!opts.compact && Array.isArray(prof.stops)) {
+    for (const st of prof.stops) {
+      const sx = toX(st.frac);
+      if (sx - lastStopX < 48) continue;
+      lastStopX = sx;
+      const sy = toY(st.ele);
+      const anchor = sx < 32 ? 'start' : sx > W - 32 ? 'end' : 'middle';
+      stopSvg.push(
+        `<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${sx.toFixed(1)}" y2="${(padT + plotH).toFixed(1)}" stroke="rgba(226,194,133,0.28)" stroke-dasharray="2,2" stroke-width="1"/>` +
+        `<text x="${sx.toFixed(1)}" y="${H - 2}" text-anchor="${anchor}" fill="#cbd5e1" font-size="9.5">${st.name}</text>`
+      );
+    }
+  }
+
+  const cursorSvg = opts.withCursor
+    ? `<line id="elevCursorLine" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#ef4444" stroke-width="1.3" stroke-dasharray="2,2"/>` +
+      `<circle id="elevCursorDot" cx="${padL}" cy="${toY(prof.samples[0].ele).toFixed(1)}" r="3.6" fill="#ef4444" stroke="#fef08a" stroke-width="1.4"/>`
+    : '';
+
+  const peakAnchor = peakX < 55 ? 'start' : peakX > W - 55 ? 'end' : 'middle';
+  container.innerHTML = `
+    <div class="elev-head">
+      <strong>${opts.title || '3D 实测海拔剖面'}</strong>
+      <span>全长 ${Math.round(prof.totalKm)} km · 最低 ${prof.minEle}m / 最高 <strong>${prof.maxEle}m</strong> · 累计爬升 +${Math.round(prof.totalClimb)}m</span>
+    </div>
+    <svg class="elev-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${accent}" stop-opacity="0.38"/>
+          <stop offset="100%" stop-color="${accent}" stop-opacity="0.03"/>
+        </linearGradient>
+      </defs>
+      <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="rgba(148,163,184,0.16)" stroke-width="0.8"/>
+      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="rgba(148,163,184,0.22)" stroke-width="0.8"/>
+      <path d="${areaPath}" fill="url(#${gradId})"/>
+      <polyline points="${linePts}" fill="none" stroke="${accent}" stroke-width="1.8" stroke-linejoin="round"/>
+      ${stopSvg.join('')}
+      <circle cx="${peakX.toFixed(1)}" cy="${peakY.toFixed(1)}" r="2.6" fill="#fef08a"/>
+      <text x="${peakX.toFixed(1)}" y="${Math.max(9, peakY - 4).toFixed(1)}" text-anchor="${peakAnchor}" fill="#fde68a" font-size="9.5" font-weight="700">▲ ${prof.maxEle}m</text>
+      ${cursorSvg}
+    </svg>
+  `;
+  container.classList.remove('hidden');
+  prof._geom = { padL, plotW, padT, plotH, minE, spanE };
+}
+
+function updateMarchElevationCursor(t) {
+  const m = state.march;
+  const prof = m.elevProfile;
+  if (!m.showElevation || !prof || !prof.samples || !prof._geom) return;
+  const rt = prof._route;
+  if (!rt) return;
+  const rFrac = rt.end > rt.start ? Math.max(0, Math.min(1, (t - rt.start) / (rt.end - rt.start))) : 1;
+  const idx = Math.min(prof.samples.length - 1, Math.max(0, Math.round(rFrac * (prof.samples.length - 1))));
+  const sp = prof.samples[idx];
+  const g = prof._geom;
+  const x = (g.padL + sp.frac * g.plotW).toFixed(1);
+  const y = (g.padT + (1 - (sp.ele - g.minE) / g.spanE) * g.plotH).toFixed(1);
+  const ln = document.getElementById('elevCursorLine');
+  const dt = document.getElementById('elevCursorDot');
+  if (ln) {
+    ln.setAttribute('x1', x);
+    ln.setAttribute('x2', x);
+  }
+  if (dt) {
+    dt.setAttribute('cx', x);
+    dt.setAttribute('cy', y);
+  }
+}
+
+function buildMarchElevationProfile() {
+  const wrap = document.getElementById('marchElevWrap');
+  const m = state.march;
+  if (!wrap) return;
+  if (!m.active || !m.showElevation || !m.routes.length) {
+    wrap.classList.add('hidden');
+    return;
+  }
+  const primaryPool = m.routes.filter(
+    (r) => r.styleInfo && (r.styleInfo.kind === 'main' || r.styleInfo.kind === 'flank')
+  );
+  const pool = primaryPool.length ? primaryPool : m.routes;
+  const mainRt = pool.reduce((best, r) => ((r.totalDist || 0) > (best.totalDist || 0) ? r : best), pool[0]);
+  const stopObjs = (mainRt.stopNames || []).map((nm, idx) => {
+    if (!nm) return null;
+    const frac = mainRt.stopCumDist && mainRt.totalDist > 0 ? mainRt.stopCumDist[idx] / mainRt.totalDist : idx / Math.max(1, mainRt.stopNames.length - 1);
+    return { name: nm, frac };
+  }).filter(Boolean);
+  const prof = sampleLineElevationProfile(mainRt.coords, stopObjs, 64);
+  if (prof) {
+    prof._route = mainRt;
+    m.elevProfile = prof;
+    renderElevationProfileSvg(wrap, prof, {
+      title: `主线海拔剖面 · ${mainRt.name}`,
+      color: mainRt.color || '#e2c285',
+      gradId: 'elevGradMarch',
+      withCursor: true
+    });
+    updateMarchElevationCursor(m.progress);
+    if (prof.pending && state.map) {
+      state.map.once('idle', () => {
+        if (state.march.active && state.march.showElevation) {
+          const fresh = sampleLineElevationProfile(mainRt.coords, stopObjs, 64);
+          if (fresh && fresh.samples) {
+            fresh._route = mainRt;
+            state.march.elevProfile = fresh;
+            renderElevationProfileSvg(wrap, fresh, {
+              title: `主线海拔剖面 · ${mainRt.name}`,
+              color: mainRt.color || '#e2c285',
+              gradId: 'elevGradMarch',
+              withCursor: true
+            });
+            updateMarchElevationCursor(state.march.progress);
+          }
+        }
+      });
+    }
+  }
+}
+
+function renderMeasureElevationProfile(pts) {
+  const wrap = document.getElementById('measureElevWrap');
+  if (!wrap) return;
+  if (!pts || pts.length < 2) {
+    wrap.classList.add('hidden');
+    return;
+  }
+  const prof = sampleLineElevationProfile(pts, [], 48);
+  if (prof) {
+    renderElevationProfileSvg(wrap, prof, {
+      title: '测距线海拔起伏',
+      color: '#38bdf8',
+      gradId: 'elevGradMeasure',
+      compact: true
+    });
+  }
 }
 
 function setMeasureMode(on) {
@@ -1218,6 +1509,7 @@ function renderMarchAt(progress, opts = {}) {
   if (slider) slider.value = String(Math.round(t * 1000));
   const pct = document.getElementById('marchPct');
   if (pct) pct.textContent = `${Math.round(t * 100)}%`;
+  updateMarchElevationCursor(t);
 
   if (!state.map || !m.routes.length) return;
 
@@ -1548,6 +1840,9 @@ function clearCustomOverlays() {
     if (ev && ev.marker) ev.marker.remove();
   }
   state.march.eventMarkers = [];
+  state.march.elevProfile = null;
+  const ew = document.getElementById('marchElevWrap');
+  if (ew) ew.classList.add('hidden');
   const player = document.getElementById('marchPlayer');
   if (player) player.classList.add('hidden');
 
@@ -1633,8 +1928,9 @@ function resolvePlaceByName(name) {
       }
     }
   }
-  if (state.chunqiuData && state.chunqiuData.settlements && state.chunqiuData.settlements.features) {
-    for (const f of state.chunqiuData.settlements.features) {
+  for (const ds of [state.chunqiuData, state.preqinEarlyData]) {
+    if (!ds || !ds.settlements || !ds.settlements.features) continue;
+    for (const f of ds.settlements.features) {
       const p = f.properties || {};
       const anc = p.ancient || '';
       const shortAnc = anc.split('（')[0];
@@ -1644,7 +1940,7 @@ function resolvePlaceByName(name) {
           modern: p.modern || '',
           lon: f.geometry.coordinates[0],
           lat: f.geometry.coordinates[1],
-          note: p.remark || `春秋名邑 (${formatYear(p.from)}–${formatYear(p.to)})`
+          note: p.remark || `先秦名邑 (${formatYear(p.from)}–${formatYear(p.to)})`
         };
       }
     }
@@ -1802,23 +2098,24 @@ function searchAllPlaces(keyword) {
     }
   }
 
-  // 3b. 搜索春秋名邑与诸侯国都（前770–前404）
-  if (state.chunqiuData && state.chunqiuData.settlements && state.chunqiuData.settlements.features) {
-    for (const f of state.chunqiuData.settlements.features) {
+  // 3b. 搜索先秦（商、西周、春秋）名邑与诸侯国都（前1600–前404）
+  for (const [ds, eraName] of [[state.chunqiuData, '春秋'], [state.preqinEarlyData, '商周']]) {
+    if (!ds || !ds.settlements || !ds.settlements.features) continue;
+    for (const f of ds.settlements.features) {
       const pr = f.properties || {};
       const anc = pr.ancient || '';
       const shortAnc = anc.split('（')[0];
       const mod = pr.modern || '';
       if (anc.toLowerCase().includes(q) || mod.toLowerCase().includes(q)) {
         const exact = anc.toLowerCase() === q || shortAnc.toLowerCase() === q;
-        const inEra = y <= -404 && y >= (pr.from ?? -770) && y <= (pr.to ?? -404);
+        const inEra = y <= -404 && y >= (pr.from ?? -1600) && y <= (pr.to ?? -404);
         const kindTag = pr.capital
-          ? (inEra ? '✓春秋国都' : '春秋国都')
+          ? (inEra ? `✓${eraName}国都` : `${eraName}国都`)
           : pr.kind === '诸侯'
-            ? (inEra ? '✓春秋诸侯' : '春秋诸侯')
+            ? (inEra ? `✓${eraName}诸侯` : `${eraName}诸侯`)
             : pr.kind === '战地'
-              ? (inEra ? '✓春秋战地' : '春秋战地')
-              : (inEra ? '✓春秋名邑' : '春秋名邑');
+              ? (inEra ? `✓${eraName}战地` : `${eraName}战地`)
+              : (inEra ? `✓${eraName}名邑` : `${eraName}名邑`);
         pushItem(
           {
             name: anc,
@@ -1826,7 +2123,7 @@ function searchAllPlaces(keyword) {
             lon: f.geometry.coordinates[0],
             lat: f.geometry.coordinates[1],
             span: `${pr.from}..${pr.to}`,
-            note: pr.remark || `春秋名邑 (${formatYear(pr.from)}–${formatYear(pr.to)})`,
+            note: pr.remark || `${eraName}名邑 (${formatYear(pr.from)}–${formatYear(pr.to)})`,
             tag: kindTag
           },
           exact ? (inEra ? 1 : 3) : (inEra ? 5 : 9)
@@ -2153,20 +2450,23 @@ async function setHistoricalYear(rawYear) {
   }
 
   if (state.map) {
+    const isPreQinEarly = Boolean(isChunqiu && phase && phase.preqinSource === 'early');
+    const activePreQin = isPreQinEarly ? state.preqinEarlyData : state.chunqiuData;
+    const riverYear = year < -770 ? -770 : year;
     const riverSource = state.rawRivers || (state.chunqiuData && state.chunqiuData.ancientRiversFallback) || null;
-    const rivers = filterAncientRiversForYear(riverSource, year);
+    const rivers = filterAncientRiversForYear(riverSource, riverYear);
     const lakeSource = isChunqiu && state.chunqiuData && state.chunqiuData.ancientMarshes ? state.chunqiuData.ancientMarshes : state.rawLakes;
-    const lakes = filterAncientLakesForYear(lakeSource, year);
-    const corridorSource = isChunqiu && state.chunqiuData && state.chunqiuData.corridors ? state.chunqiuData.corridors : state.rawCorridors;
+    const lakes = filterAncientLakesForYear(lakeSource, riverYear);
+    const corridorSource = isChunqiu && !isPreQinEarly && state.chunqiuData && state.chunqiuData.corridors ? state.chunqiuData.corridors : (isPreQinEarly ? null : state.rawCorridors);
     const corridors = filterCorridors(corridorSource, year);
-    const settlementSource = isChunqiu && state.chunqiuData ? state.chunqiuData.settlements : state.rawSettlements;
+    const settlementSource = isChunqiu && activePreQin ? activePreQin.settlements : state.rawSettlements;
     const allFilteredSet = filterSettlements(settlementSource, year);
     let settlements = allFilteredSet;
     let chgisFC = isChunqiu ? emptyFC() : filterChgisForYear(year);
     let cqMinorFC = emptyFC();
     let cqTribesFC = emptyFC();
     if (isChunqiu) {
-      // 春秋四级渐进渲染：tier 1/2 国都重镇(Z3.5+) -> tier 3 中小诸侯与经典战地(Z5.0+) -> tier 4 细部名邑采邑(Z6.2+)
+      // 先秦（商/西周/春秋）四级渐进渲染：tier 1/2 国都重镇(Z3.5+) -> tier 3 诸侯与经典战地(Z5.0+) -> tier 4 细部名邑(Z6.2+)
       const majorFeats = [];
       const tier3Feats = [];
       const tier4Feats = [];
@@ -2200,8 +2500,8 @@ async function setHistoricalYear(rawYear) {
       settlements = { type: 'FeatureCollection', features: majorFeats };
       chgisFC = { type: 'FeatureCollection', features: tier3Feats };
       cqMinorFC = { type: 'FeatureCollection', features: tier4Feats };
-      if (state.chunqiuData && state.chunqiuData.tribes) {
-        cqTribesFC = filterCorridors(state.chunqiuData.tribes, year);
+      if (activePreQin && activePreQin.tribes) {
+        cqTribesFC = filterCorridors(activePreQin.tribes, year);
       }
     }
     const { passes, sites } = filterLandmarksForYear(state.rawLandmarks, year);
@@ -2554,7 +2854,9 @@ async function applyCustomJson(payload) {
       flToggle.classList.toggle('hidden', state.march.mode === 'story' && !compiledFrontlines.length);
     }
     document.getElementById('marchUnitsToggle')?.classList.toggle('active', state.march.showUnits);
+    document.getElementById('marchElevToggle')?.classList.toggle('active', state.march.showElevation);
     document.getElementById('marchPlayer').classList.remove('hidden');
+    buildMarchElevationProfile();
 
     // 从 0 开始自动播放一遍推演动画
     renderMarchAt(0, { skipCamera: true });
@@ -4122,6 +4424,45 @@ function initMap() {
 // =========================================================================
 // 初始化加载历史图层（全链路容错：无江山/CHGIS/谭图/EPUB 时自动切换轻量 3D 体验模式）
 // =========================================================================
+function exportMapSnapshotPng() {
+  if (!state.map) return;
+  showToast('正在生成高清复盘截图...', 1600);
+  state.map.once('render', () => {
+    try {
+      const srcCanvas = state.map.getCanvas();
+      const w = srcCanvas.width;
+      const h = srcCanvas.height;
+      const out = document.createElement('canvas');
+      out.width = w;
+      out.height = h;
+      const ctx = out.getContext('2d');
+      ctx.drawImage(srcCanvas, 0, 0);
+      // 底部叠加精炼史地纪年水印条
+      const title = document.getElementById('bannerTitle')?.textContent || '左图右史 3D 沙盘';
+      const yrText = formatYear(state.currentYear);
+      const barH = Math.max(36, Math.round(h * 0.042));
+      ctx.fillStyle = 'rgba(10, 14, 20, 0.78)';
+      ctx.fillRect(0, h - barH, w, barH);
+      ctx.fillStyle = '#e2c285';
+      ctx.font = `600 ${Math.max(13, Math.round(barH * 0.44))}px "Microsoft YaHei", sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`左图右史 · ${yrText} · ${title}`, 16, h - barH / 2);
+
+      const url = out.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `zuotu_youshi_${state.currentYear}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast(`已导出高清 PNG（${w}×${h}）`, 2400);
+    } catch (err) {
+      showToast(`截图导出受限：${err.message}`, 3000);
+    }
+  });
+  state.map.triggerRepaint();
+}
+
 function exportCurrentCampaignJson() {
   const payload = state.march.currentPayload;
   if (!payload) {
@@ -4211,7 +4552,7 @@ async function bootstrapAtlasData() {
   showLoading(true, '加载 3D 山川与历史图层...');
   try {
     const safeFetch = (u) => fetch(u).catch(() => null);
-    const [idxResp, rivResp, lakeResp, corrResp, setResp, chgisResp, lmResp, cRivResp, cLakeResp, mingRtResp, mtnRdResp, cqResp] = await Promise.all([
+    const [idxResp, rivResp, lakeResp, corrResp, setResp, chgisResp, lmResp, cRivResp, cLakeResp, mingRtResp, mtnRdResp, cqResp, pqEarlyResp] = await Promise.all([
       safeFetch(`${GEOJSON_BASE}/index.json`),
       safeFetch(`${GEOJSON_BASE}/modern/rivers.geojson`),
       safeFetch(`${GEOJSON_BASE}/modern/lakes.geojson`),
@@ -4223,7 +4564,8 @@ async function bootstrapAtlasData() {
       safeFetch(CHGIS_LAKES_URL),
       safeFetch(MING_ROUTES_URL),
       safeFetch(MOUNTAIN_ROADS_URL),
-      safeFetch(CHUNQIU_ATLAS_URL)
+      safeFetch(CHUNQIU_ATLAS_URL),
+      safeFetch(PREQIN_EARLY_URL)
     ]);
 
     const hasJiangshan = Boolean(idxResp && idxResp.ok);
@@ -4237,9 +4579,14 @@ async function bootstrapAtlasData() {
     if (cqResp && cqResp.ok) {
       state.chunqiuData = await cqResp.json();
     }
+    if (pqEarlyResp && pqEarlyResp.ok) {
+      state.preqinEarlyData = await pqEarlyResp.json();
+    }
+    let hasTeaHorse = false;
     if (chgisResp && chgisResp.ok) {
       const chgisData = await chgisResp.json();
       state.chgisRows = chgisData.rows || [];
+      hasTeaHorse = Boolean(chgisData.has_teahorse);
     }
     if (lmResp && lmResp.ok) {
       state.rawLandmarks = await lmResp.json();
@@ -4290,14 +4637,16 @@ async function bootstrapAtlasData() {
     }
     if (mtnRdResp && mtnRdResp.ok) {
       state.rawMtnRoads = await mtnRdResp.json();
-      const thResp = await safeFetch('../data/roads/teahorse_routes.geojson');
-      if (thResp && thResp.ok) {
-        const thData = await thResp.json();
-        if (thData && Array.isArray(thData.features) && thData.features.length) {
-          state.rawMtnRoads = {
-            type: 'FeatureCollection',
-            features: [...state.rawMtnRoads.features, ...thData.features]
-          };
+      if (hasTeaHorse) {
+        const thResp = await safeFetch('../data/roads/teahorse_routes.geojson');
+        if (thResp && thResp.ok) {
+          const thData = await thResp.json();
+          if (thData && Array.isArray(thData.features) && thData.features.length) {
+            state.rawMtnRoads = {
+              type: 'FeatureCollection',
+              features: [...state.rawMtnRoads.features, ...thData.features]
+            };
+          }
         }
       }
       state.map.getSource('src-mtn-roads').setData(state.rawMtnRoads);
@@ -4307,6 +4656,41 @@ async function bootstrapAtlasData() {
     sel.innerHTML = '';
     state.dynasties = [];
     state.allPhases = [];
+
+    if (state.preqinEarlyData && Array.isArray(state.preqinEarlyData.phases)) {
+      const shangPhases = state.preqinEarlyData.phases.filter((p) => p.dynasty === 'shang');
+      const xizhouPhases = state.preqinEarlyData.phases.filter((p) => p.dynasty === 'xizhou');
+      if (shangPhases.length) {
+        state.dynasties.push({
+          key: 'shang',
+          title: '商',
+          from: -1600,
+          to: -1047,
+          phases: shangPhases.map((cp) => ({
+            snapshot: cp.id,
+            from: cp.from,
+            to: cp.to,
+            preqinSource: 'early',
+            chunqiuPhase: cp
+          }))
+        });
+      }
+      if (xizhouPhases.length) {
+        state.dynasties.push({
+          key: 'xizhou',
+          title: '西周',
+          from: -1046,
+          to: -771,
+          phases: xizhouPhases.map((cp) => ({
+            snapshot: cp.id,
+            from: cp.from,
+            to: cp.to,
+            preqinSource: 'early',
+            chunqiuPhase: cp
+          }))
+        });
+      }
+    }
 
     if (state.chunqiuData && Array.isArray(state.chunqiuData.phases) && state.chunqiuData.phases.length) {
       state.dynasties.push({
@@ -4318,6 +4702,7 @@ async function bootstrapAtlasData() {
           snapshot: cp.id,
           from: cp.from,
           to: cp.to,
+          preqinSource: 'chunqiu',
           chunqiuPhase: cp
         }))
       });
@@ -4535,6 +4920,7 @@ function bindUI() {
 
   // 3D 地理画笔按钮与浮条控件
   document.getElementById('drawBtn')?.addEventListener('click', () => setDrawMode(!state.draw.active));
+  document.getElementById('snapshotBtn')?.addEventListener('click', exportMapSnapshotPng);
   document.querySelectorAll('.draw-color-swatch').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.draw.color = btn.dataset.color;
@@ -4649,6 +5035,11 @@ function bindUI() {
     state.march.showFrontlines = !state.march.showFrontlines;
     e.currentTarget.classList.toggle('active', state.march.showFrontlines);
     renderMarchAt(state.march.progress);
+  });
+  document.getElementById('marchElevToggle')?.addEventListener('click', (e) => {
+    state.march.showElevation = !state.march.showElevation;
+    e.currentTarget.classList.toggle('active', state.march.showElevation);
+    buildMarchElevationProfile();
   });
   document.getElementById('marchUnitsToggle').addEventListener('click', (e) => {
     state.march.showUnits = !state.march.showUnits;

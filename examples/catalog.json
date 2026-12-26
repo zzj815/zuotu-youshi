@@ -1,8 +1,11 @@
 {
-  "version": "0.4",
-  "count": 15,
+  "version": "0.5",
+  "count": 22,
   "items": [
     { "id": "chonger", "era": "春秋战国", "book": "史记", "mode": "story", "year": -636, "title": "重耳流亡十九年", "sub": "前655–前636 · 晋世家纪行", "file": "../examples/04_chonger_exile.json" },
+    { "id": "chengpu", "era": "春秋战国", "book": "史记", "mode": "battle", "year": -632, "title": "退避三舍 · 城濮之战", "sub": "前632 · 晋文公大破楚师称霸", "file": "../examples/16_chengpu_battle.json" },
+    { "id": "xiao", "era": "春秋战国", "book": "史记", "mode": "battle", "year": -627, "title": "墨绖伏秦 · 崤之战", "sub": "前627 · 弦高退秦与崤山伏击", "file": "../examples/17_xiao_ambush.json" },
+    { "id": "boju", "era": "春秋战国", "book": "史记", "mode": "battle", "year": -506, "title": "五战入郢 · 柏举之战", "sub": "前506 · 孙武伍子胥奇袭破楚", "file": "../examples/18_boju_battle.json" },
     { "id": "guiling", "era": "春秋战国", "book": "史记", "mode": "battle", "year": -353, "title": "围魏救赵 · 桂陵之战", "sub": "前354–前353 · 孙膑批亢捣虚", "file": "../examples/05_guiling_battle.json" },
     { "id": "changping", "era": "春秋战国", "book": "史记", "mode": "battle", "year": -260, "title": "长平之战", "sub": "前262–前260 · 白起合围绝粮", "file": "../examples/06_changping_battle.json" },
     { "id": "julu", "era": "秦汉", "book": "史记", "mode": "battle", "year": -207, "title": "破釜沉舟 · 巨鹿之战", "sub": "前207 · 项羽九战破秦主力", "file": "../examples/07_julu_battle.json" },
@@ -16,6 +19,10 @@
     { "id": "yinping", "era": "三国两晋", "book": "资治通鉴", "mode": "battle", "year": 263, "title": "偷渡阴平 · 魏灭蜀之战", "sub": "263 · 邓艾裹毡滚崖越摩天岭", "file": "../examples/12_yinping_raid.json" },
     { "id": "feishui", "era": "三国两晋", "book": "资治通鉴", "mode": "battle", "year": 383, "title": "风声鹤唳 · 淝水之战", "sub": "383 · 北府精兵破前秦百万大军", "file": "../examples/13_feishui_battle.json" },
     { "id": "anshi", "era": "大唐", "book": "资治通鉴", "mode": "battle", "year": 755, "title": "安史之乱 · 收复两京", "sub": "755–757 · 潼关破防与大反攻", "file": "../examples/02_anshi_counterattack.json" },
-    { "id": "caizhou", "era": "大唐", "book": "资治通鉴", "mode": "battle", "year": 817, "title": "雪夜入蔡州 · 淮西之战", "sub": "817 · 李愬雪夜奇袭擒吴元济", "file": "../examples/14_caizhou_night_raid.json" }
+    { "id": "caizhou", "era": "大唐", "book": "资治通鉴", "mode": "battle", "year": 817, "title": "雪夜入蔡州 · 淮西之战", "sub": "817 · 李愬雪夜奇袭擒吴元济", "file": "../examples/14_caizhou_night_raid.json" },
+    { "id": "caishi", "era": "宋明", "book": "宋史", "mode": "battle", "year": 1161, "title": "书生破金 · 采石之战", "sub": "1161 · 虞允文车船霹雳炮破完颜亮", "file": "../examples/19_caishi_battle.json" },
+    { "id": "diaoyucheng", "era": "宋明", "book": "宋史", "mode": "battle", "year": 1259, "title": "上帝折鞭 · 钓鱼城之战", "sub": "1259 · 王坚死守合州蒙哥折戟", "file": "../examples/20_diaoyucheng_siege.json" },
+    { "id": "beijing1449", "era": "宋明", "book": "明史", "mode": "battle", "year": 1449, "title": "背城借一 · 北京保卫战", "sub": "1449 · 于谦德胜门大破瓦剌也先", "file": "../examples/21_beijing_defense_1449.json" },
+    { "id": "sarhu", "era": "宋明", "book": "明史", "mode": "battle", "year": 1619, "title": "凭尔几路来 · 萨尔浒之战", "sub": "1619 · 努尔哈赤内线逐破明军四路", "file": "../examples/22_sarhu_battle.json" }
   ]
 }

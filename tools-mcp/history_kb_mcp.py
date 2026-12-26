@@ -6,9 +6,10 @@ Zero-Dependency Stdio MCP Server: `history-kb`
   2. `read_classic_passage` — 读取命中段落前后上下文
   3. `get_chapter_outline`  — 按《史记》130篇标准篇名或《通鉴》卷次快速获取整篇骨架提要
   4. `lookup_chronology`    — 共和元年(-841)至清末诸侯/帝王纪年换算与同期列国横向对照
-  5. `resolve_places`       — 与前端 3D 沙盘同源的 5 级批量古地名精确解析
+  5. `resolve_places`       — 与前端 3D 沙盘同源的批量古地名精确解析（含先秦商周春秋 437+ 实核地名）
   6. `lookup_chgis_place`   — 查询 CHGIS V6 15,738 条秦至清府州郡县精确坐标与置废年份
   7. `lookup_tan_atlas`     — 检索本地 499 幅谭其骧《中国历史地图集》册页与坐标
+  8. `sync_parallel_timeline` — 同期列国横切对照（按年份区间同步展示诸侯在位更替与《史记》《通鉴》同期大事）
 """
 import json
 import os
@@ -33,10 +34,13 @@ CHGIS_DB = os.path.join(ROOT, "data", "chgis", "chgis.sqlite")
 TAN_ATLAS_INDEX = os.path.join(ROOT, "data", "tan-atlas", "tan_atlas_index.json")
 LANDMARKS_GEOJSON = os.path.join(ROOT, "data", "landmarks", "passes_and_sites.geojson")
 SETTLEMENTS_GEOJSON = os.path.join(ROOT, "jiangshan-map-main", "geojson", "settlements.geojson")
+CHUNQIU_ATLAS_JSON = os.path.join(ROOT, "data", "chunqiu", "chunqiu_atlas.json")
+PREQIN_EARLY_JSON = os.path.join(ROOT, "data", "chunqiu", "preqin_early.json")
 ZH_HANT_JS = os.path.join(ROOT, "jiangshan-map-main", "js", "zh_hant.js")
 _TAN_CACHE = None
 _LANDMARKS_CACHE = None
 _SETTLEMENTS_CACHE = None
+_PREQIN_CACHE = None
 
 
 def _load_t2s():
@@ -402,6 +406,84 @@ def _load_settlements():
     return _SETTLEMENTS_CACHE
 
 
+def _load_preqin_places():
+    global _PREQIN_CACHE
+    if _PREQIN_CACHE is None:
+        feats = []
+        for path in (CHUNQIU_ATLAS_JSON, PREQIN_EARLY_JSON):
+            if os.path.exists(path):
+                with open(path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                feats.extend((data.get("settlements") or {}).get("features", []))
+                for tf in (data.get("tribes") or {}).get("features", []):
+                    tp = dict(tf.get("properties") or {})
+                    nm = re.sub(r"\s+", "", tp.get("name") or "")
+                    if nm:
+                        feats.append({
+                            "type": "Feature",
+                            "geometry": tf["geometry"],
+                            "properties": {
+                                "ancient": nm,
+                                "modern": "",
+                                "from": tp.get("from", -770),
+                                "to": tp.get("to", -404),
+                                "plate": tp.get("plate", ""),
+                                "kind": "古族",
+                                "remark": tp.get("remark", ""),
+                            },
+                        })
+        _PREQIN_CACHE = feats
+    return _PREQIN_CACHE
+
+
+def _match_preqin_place(q_simp, year, preqin_feats):
+    if not preqin_feats:
+        return None
+    cands = []
+    for f in preqin_feats:
+        pr = f.get("properties") or {}
+        anc = (pr.get("ancient") or "").translate(T2S)
+        short = anc.split("（")[0]
+        paren = ""
+        m = re.search(r"（([^）]+)）", anc)
+        if m:
+            paren = m.group(1)
+        paren_parts = [x.strip() for x in re.split(r"[/·、]", paren) if x.strip()]
+        mod = (pr.get("modern") or "").translate(T2S)
+        exact_rank = None
+        if q_simp == anc or q_simp == short:
+            exact_rank = 0
+        elif q_simp in paren_parts:
+            exact_rank = 1
+        elif mod and q_simp == mod:
+            exact_rank = 2
+        if exact_rank is not None:
+            y_from = pr.get("from", -770)
+            y_to = pr.get("to", -404)
+            in_yr = year is None or (y_from <= year <= y_to)
+            dist = 0 if in_yr else min(abs(year - y_from), abs(year - y_to))
+            tier = pr.get("tier", 3)
+            cands.append((0 if in_yr else 1, exact_rank, dist, tier, f))
+    if not cands:
+        return None
+    cands.sort(key=lambda x: (x[0], x[1], x[2], x[3]))
+    in_yr_flag, _, _, _, f = cands[0]
+    pr = f["properties"]
+    coords = f["geometry"]["coordinates"]
+    return {
+        "query": q_simp,
+        "status": "OK",
+        "source": "preqin_atlas",
+        "name": pr.get("ancient") or q_simp,
+        "lon": coords[0],
+        "lat": coords[1],
+        "modern": pr.get("modern") or "",
+        "span": [pr.get("from", -770), pr.get("to", -404)],
+        "out_of_era": bool(year is not None and in_yr_flag == 1),
+        "note": pr.get("remark") or f"先秦实核城邑（{pr.get('plate', '')}）",
+    }
+
+
 def tool_resolve_places(args):
     """
     批量古地名精确解析（与前端 3D 沙盘完全共享同一套 5 级优先级）：
@@ -417,6 +499,7 @@ def tool_resolve_places(args):
 
     landmarks = _load_landmarks()
     settlements = _load_settlements()
+    preqin_places = _load_preqin_places()
     conn = sqlite3.connect(CHGIS_DB) if os.path.exists(CHGIS_DB) else None
     if conn:
         conn.row_factory = sqlite3.Row
@@ -431,29 +514,37 @@ def tool_resolve_places(args):
         q_simp = q.translate(T2S)
         hit = None
 
+        # 0) 若指定先秦年份（<= -404），优先匹配经谭图第1册与CHGIS实核的先秦（商/西周/春秋）城邑库
+        if year is not None and year <= -404 and preqin_places:
+            pq_hit = _match_preqin_place(q_simp, year, preqin_places)
+            if pq_hit is not None:
+                pq_hit["query"] = q
+                hit = pq_hit
+
         # 1) 精校雄关/战地（kind=='pass' 或 calibrated==True）精确名称命中（不含宽泛别名，也不让上游粗略古迹压过 CHGIS 精校县治如陈仓）
-        for f in landmarks:
-            pr = f.get("properties") or {}
-            if not (pr.get("kind") == "pass" or pr.get("calibrated")):
-                continue
-            nm = (pr.get("name") or "").translate(T2S)
-            if q_simp == nm:
-                app = pr.get("appear", -403)
-                van = pr.get("vanish", 2026)
-                coords = f["geometry"]["coordinates"]
-                hit = {
-                    "query": q,
-                    "status": "OK",
-                    "source": "landmarks_calibrated",
-                    "name": pr.get("name"),
-                    "lon": coords[0],
-                    "lat": coords[1],
-                    "modern": pr.get("modern") or "",
-                    "span": [app, van],
-                    "out_of_era": bool(year is not None and not (app <= year <= van)),
-                    "note": pr.get("note") or "",
-                }
-                break
+        if hit is None:
+            for f in landmarks:
+                pr = f.get("properties") or {}
+                if not (pr.get("kind") == "pass" or pr.get("calibrated")):
+                    continue
+                nm = (pr.get("name") or "").translate(T2S)
+                if q_simp == nm:
+                    app = pr.get("appear", -403)
+                    van = pr.get("vanish", 2026)
+                    coords = f["geometry"]["coordinates"]
+                    hit = {
+                        "query": q,
+                        "status": "OK",
+                        "source": "landmarks_calibrated",
+                        "name": pr.get("name"),
+                        "lon": coords[0],
+                        "lat": coords[1],
+                        "modern": pr.get("modern") or "",
+                        "span": [app, van],
+                        "out_of_era": bool(year is not None and not (app <= year <= van)),
+                        "note": pr.get("note") or "",
+                    }
+                    break
 
         # 2) CHGIS V6 当年有效精确匹配（name_ch 或 name_short）
         if hit is None and conn is not None:
@@ -513,6 +604,13 @@ def tool_resolve_places(args):
                     "out_of_era": bool(year is not None and in_yr_flag == 1),
                     "note": pr.get("remark") or "江山历代名城",
                 }
+
+        # 3b) 未指定先秦年份时也兜底检索先秦城邑库（确保宛丘、新田、城濮、柏举、甘鹿等随时可查）
+        if hit is None and preqin_places:
+            pq_hit = _match_preqin_place(q_simp, year, preqin_places)
+            if pq_hit is not None:
+                pq_hit["query"] = q
+                hit = pq_hit
 
         # 4) 其余古迹名胜精确名 + 精校雄关/战地别名匹配（排在 CHGIS/江山精确匹配之后）
         if hit is None:
@@ -829,6 +927,150 @@ def tool_lookup_chronology(args):
     return res
 
 
+def tool_sync_parallel_timeline(args):
+    """
+    同期列国横切对照工具：
+    给定起止年份区间（最多 40 年）与可选关注政权列表，自动合并：
+      1) 共和元年(-841)至清末各政权在位君主与交接节点（源自 chronology_data）
+      2) 《资治通鉴》区间内按年实查大事（-403..959）或《史记》同期诸侯世家/年表命中段落（<-403）
+    专门用于读《史记·世家》时解决各家时间线交错、理清同一时期列国联动大势。
+    """
+    if args.get("year_from") is None or args.get("year_from") == "":
+        raise ValueError("Missing required integer parameter: year_from")
+    y_from = int(args["year_from"])
+    y_to_raw = args.get("year_to")
+    y_to = int(y_to_raw) if (y_to_raw is not None and y_to_raw != "") else (y_from + 10)
+    if y_to < y_from:
+        y_from, y_to = y_to, y_from
+    if y_to - y_from > 40:
+        y_to = y_from + 40
+
+    req_states = args.get("states") or []
+    req_states = [str(s).strip() for s in req_states if str(s).strip()]
+    max_chars = max(800, min(int(args.get("max_chars", 2400)), 3800))
+
+    # 1) 扫描区间内同期诸侯/帝王在位与更替
+    state_tracks = {}
+    ruler_keywords = []
+    seen_rulers = set()
+    for yr in range(y_from, y_to + 1):
+        if yr == 0:
+            continue
+        res = query_chronology(year=yr)
+        cont = res.get("contemporaries") or []
+        for row in cont:
+            st = row.get("state") or ""
+            if req_states and st not in req_states:
+                continue
+            ruler = row.get("ruler_or_era") or ""
+            reg_yr = row.get("regnal_year")
+            note = row.get("note") or ""
+            tr = state_tracks.setdefault(st, [])
+            if not tr or tr[-1]["ruler"] != ruler:
+                tr.append({
+                    "ruler": ruler,
+                    "from": yr,
+                    "to": yr,
+                    "regnal_from": reg_yr,
+                    "regnal_to": reg_yr,
+                    "note": note,
+                })
+            else:
+                tr[-1]["to"] = yr
+                tr[-1]["regnal_to"] = reg_yr
+            if ruler and ruler not in seen_rulers and st in ("周", "晋", "齐", "楚", "秦", "鲁", "郑", "宋", "卫", "陈", "吴", "越", "魏", "赵", "韩", "燕"):
+                seen_rulers.add(ruler)
+                ruler_keywords.append((st, ruler))
+
+    rulers_summary = {}
+    for st, segments in state_tracks.items():
+        rulers_summary[st] = [
+            (
+                f"{seg['ruler']}（{format_year_cn(seg['from'])}第{seg['regnal_from']}年 – {format_year_cn(seg['to'])}第{seg['regnal_to']}年）"
+                if seg["from"] != seg["to"]
+                else f"{seg['ruler']}（{format_year_cn(seg['from'])}第{seg['regnal_from']}年）"
+            ) + (f" · {seg['note']}" if seg.get("note") else "")
+            for seg in segments
+        ]
+
+    # 2) 从本地 classics.sqlite 抽取同期原典大事（严格控字）
+    events = []
+    used_chars = 0
+    if os.path.exists(CLASSICS_DB):
+        conn = sqlite3.connect(CLASSICS_DB)
+        conn.row_factory = sqlite3.Row
+        p_cols = {c[1] for c in conn.execute("PRAGMA table_info(passages)")}
+        has_yr = "year_from" in p_cols and "year_to" in p_cols
+        if has_yr and y_to >= -403 and y_from <= 959:
+            rows = conn.execute(
+                """
+                SELECT vol_order, chapter, era, year_from, year_to, para_idx, body_orig
+                FROM passages
+                WHERE book = '资治通鉴' AND year_from IS NOT NULL AND year_from <= ? AND year_to >= ?
+                ORDER BY year_from, vol_order, para_idx
+                LIMIT 28
+                """,
+                (min(959, y_to), max(-403, y_from)),
+            ).fetchall()
+            for r in rows:
+                snip = truncate_text((r["body_orig"] or "").strip(), 130)
+                if used_chars + len(snip) > max_chars:
+                    break
+                used_chars += len(snip)
+                events.append({
+                    "book": "资治通鉴",
+                    "year": r["year_from"],
+                    "year_cn": format_year_cn(r["year_from"]),
+                    "chapter": r["chapter"],
+                    "vol_order": r["vol_order"],
+                    "para_idx": r["para_idx"],
+                    "preview": snip,
+                })
+        if y_from < -403 and used_chars < max_chars - 200:
+            # 春秋/西周时期：按区间内在位君主名检索《史记》世家与本纪
+            for st, ruler in ruler_keywords[:10]:
+                if used_chars >= max_chars:
+                    break
+                fts_q = build_fts_query(ruler.translate(T2S), search_notes=False)
+                if not fts_q:
+                    continue
+                rows = conn.execute(
+                    """
+                    SELECT p.vol_order, p.chapter, p.para_idx, p.body_orig
+                    FROM passages_fts
+                    JOIN passages p ON p.id = passages_fts.rowid
+                    WHERE p.book = '史记' AND passages_fts MATCH ?
+                    ORDER BY CASE WHEN p.chapter LIKE '%世家%' OR p.chapter LIKE '%本纪%' THEN 0 ELSE 1 END, bm25(passages_fts)
+                    LIMIT 2
+                    """,
+                    (fts_q,),
+                ).fetchall()
+                for r in rows:
+                    snip = truncate_text((r["body_orig"] or "").strip(), 140)
+                    if used_chars + len(snip) > max_chars:
+                        break
+                    used_chars += len(snip)
+                    events.append({
+                        "book": "史记",
+                        "state": st,
+                        "ruler": ruler,
+                        "chapter": r["chapter"],
+                        "vol_order": r["vol_order"],
+                        "para_idx": r["para_idx"],
+                        "preview": snip,
+                    })
+        conn.close()
+
+    return {
+        "span": [y_from, y_to],
+        "span_cn": f"{format_year_cn(y_from)} – {format_year_cn(y_to)}",
+        "states_count": len(rulers_summary),
+        "rulers_by_state": rulers_summary,
+        "events_count": len(events),
+        "events": events,
+    }
+
+
 MCP_TOOLS = [
     {
         "name": "search_classics",
@@ -930,10 +1172,11 @@ MCP_TOOLS = [
     {
         "name": "resolve_places",
         "description": (
-            "Batch-resolve historical Chinese place names using the exact same 5-tier priority as the 3D sandbox "
-            "(1. calibrated strategic passes/fortresses exact name -> 2. active CHGIS V6 counties/prefectures -> "
-            "3. Jiangshan settlements -> 4. other landmark sites & pass aliases -> 5. CHGIS cross-era fallback with "
-            "out_of_era warning). Unmatched names explicitly return status='MISS' to prevent coordinate hallucination."
+            "Batch-resolve historical Chinese place names using the exact same priority as the 3D sandbox "
+            "(0. when year <= -404: Tan-Atlas & CHGIS verified Pre-Qin Shang/Zhou/Spring&Autumn 437+ places -> "
+            "1. calibrated strategic passes/fortresses exact name -> 2. active CHGIS V6 counties/prefectures -> "
+            "3. Jiangshan settlements & Pre-Qin fallback -> 4. other landmark sites & pass aliases -> 5. CHGIS cross-era "
+            "fallback with out_of_era warning). Unmatched names explicitly return status='MISS'."
         ),
         "inputSchema": {
             "type": "object",
@@ -1008,6 +1251,38 @@ MCP_TOOLS = [
             },
         },
     },
+    {
+        "name": "sync_parallel_timeline",
+        "description": (
+            "Cross-cut parallel historical timeline across multiple states for a year window (max 40 years, 841 BCE – 1911 CE). "
+            "Returns simultaneous rulers & reign transitions per state alongside strictly capped primary-source entries from "
+            "《资治通鉴》(-403..959) or《史记》hereditary houses (<-403). Ideal for aligning parallel narratives when reading "
+            "《史记》世家."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "year_from": {
+                    "type": "integer",
+                    "description": "Start year (negative for BCE, e.g. -636, -506, -354, 208).",
+                },
+                "year_to": {
+                    "type": "integer",
+                    "description": "Optional end year (default year_from + 10, max span 40 years).",
+                },
+                "states": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional state filter (e.g. ['周','晋','齐','楚','秦','陈']).",
+                },
+                "max_chars": {
+                    "type": "integer",
+                    "description": "Hard character cap for event snippets (default 2400, max 3800).",
+                },
+            },
+            "required": ["year_from"],
+        },
+    },
 ]
 
 
@@ -1053,6 +1328,8 @@ def handle_request(msg):
                     data = tool_get_chapter_outline(args)
                 elif name == "lookup_chronology":
                     data = tool_lookup_chronology(args)
+                elif name == "sync_parallel_timeline":
+                    data = tool_sync_parallel_timeline(args)
                 else:
                     raise ValueError(f"Unknown tool: {name}")
                 return {

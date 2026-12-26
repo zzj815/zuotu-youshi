@@ -10,7 +10,7 @@
   <script src="./vendor/maplibre-gl.js"></script>
   <script src="./vendor/maplibre-contour.min.js"></script>
 
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=0.5.1" />
 </head>
 <body>
   <div id="map"></div>
@@ -60,23 +60,24 @@
       <!-- 1. 历史年份与朝代 -->
       <section class="panel-section">
         <div class="section-head">
-          <h3>历史纪年（前770 – 1948）</h3>
+          <h3>历史纪年（前1600 – 1948）</h3>
           <span id="dynastyLabel" class="mono-gold">秦</span>
         </div>
 
         <div class="year-input-row">
           <button id="prevPhaseBtn" class="btn-subtle btn-xs" title="上一时期">◀</button>
-          <input id="yearNumberInput" type="number" min="-770" max="1948" step="1" value="-206" title="负数代表公元前，如 -632（城濮之战）或 -206" />
+          <input id="yearNumberInput" type="number" min="-1600" max="1948" step="1" value="-206" title="负数代表公元前，如 -1046（牧野）、-632（城濮）、-206（陈仓）" />
           <button id="applyYearBtn" class="btn-gold btn-xs">跳转</button>
           <button id="nextPhaseBtn" class="btn-subtle btn-xs" title="下一时期">▶</button>
         </div>
 
-        <input id="yearSlider" type="range" min="-770" max="1948" step="1" value="-206" />
+        <input id="yearSlider" type="range" min="-1600" max="1948" step="1" value="-206" />
         <div class="year-ticks">
-          <span style="left: 0%;" class="tick-left">前770</span>
-          <span style="left: 20.2%;">前221 秦</span>
-          <span style="left: 56.1%;">755 唐</span>
-          <span style="left: 78.7%;">1368 明</span>
+          <span style="left: 0%;" class="tick-left">前1600 商</span>
+          <span style="left: 24%;">前770</span>
+          <span style="left: 42%;">前221 秦</span>
+          <span style="left: 66.4%;">755 唐</span>
+          <span style="left: 83.7%;">明</span>
           <span style="left: 100%;" class="tick-right">1948</span>
         </div>
 
@@ -154,10 +155,11 @@
         <!-- 线条与图例速览 -->
         <div class="legend-strip">
           <span><i class="lg-line lg-river"></i>江河水系</span>
+          <span><i class="lg-line lg-yellow"></i>古黄河</span>
           <span><i class="lg-line lg-road"></i>山道/官道</span>
           <span><i class="lg-line lg-polity"></i>政权界</span>
-          <span><i class="lg-line lg-pref"></i>郡县界</span>
           <span><i class="lg-line lg-corr"></i>长城/运河</span>
+          <span><i class="lg-dot-gold"></i>先秦诸侯</span>
           <span><i class="lg-diamond"></i>雄关</span>
         </div>
 
@@ -198,10 +200,10 @@
         </div>
       </section>
 
-      <!-- 5. 经典战史与纪行图库（15场考据级推演 + 个人收藏 + JSON 标绘） -->
+      <!-- 5. 经典战史与纪行图库（22场考据级推演 + JSON 标绘） -->
       <details class="panel-section json-details" id="galleryDetails">
         <summary>
-          <span>经典战史图库（15场）与 JSON 推演</span>
+          <span>经典战史图库（22场）与 JSON 推演</span>
         </summary>
         <div class="json-body">
           <div class="gallery-tabs" id="galleryTabs">
@@ -210,6 +212,7 @@
             <button type="button" class="gallery-tab" data-era="秦汉">秦汉</button>
             <button type="button" class="gallery-tab" data-era="三国两晋">三国两晋</button>
             <button type="button" class="gallery-tab" data-era="大唐">大唐</button>
+            <button type="button" class="gallery-tab" data-era="宋明">宋明</button>
           </div>
           <div id="galleryList" class="gallery-list custom-scroll"></div>
           <textarea id="jsonInput" rows="3" placeholder="可粘贴 AI 生成的战役/纪行 JSON，或在页面任意处按 Ctrl+V 直接开启动态推演..."></textarea>
@@ -227,8 +230,9 @@
   <div class="map-controls">
     <button id="toggle3DBtn" class="ink-panel ctrl-btn active" title="切换 3D 俯仰 / 2D 俯视">3D</button>
     <button id="tanAtlasBtn" class="ink-panel ctrl-btn" title="对照谭其骧《中国历史地图集》（全8册499幅高清原图，含夏商周春秋战国）">谭</button>
-    <button id="measureBtn" class="ink-panel ctrl-btn" title="古代行军测距尺（点击地图量算公里/华里/行军天数）">尺</button>
+    <button id="measureBtn" class="ink-panel ctrl-btn" title="古代行军测距尺（点击地图量算公里/华里/行军天数与海拔剖面）">尺</button>
     <button id="drawBtn" class="ink-panel ctrl-btn" title="3D 地理画笔（在地形上直接勾线、画箭头与圈地，贴合山川不偏移）">笔</button>
+    <button id="snapshotBtn" class="ink-panel ctrl-btn" title="导出当前 3D 沙盘高清 PNG 复盘图（含年代水印）">图</button>
     <button id="pitchUpBtn" class="ink-panel ctrl-btn" title="压低仰视山脉">∠+</button>
     <button id="pitchDownBtn" class="ink-panel ctrl-btn" title="抬高俯视全景">∠-</button>
     <button id="resetNorthBtn" class="ink-panel ctrl-btn" title="正北归位">N</button>
@@ -243,6 +247,7 @@
       <span class="mono-muted">点击地图连续打点 · Esc 退出</span>
     </div>
     <div id="measureStats" class="measure-stats">请在地图上依次点击起点与途经点...</div>
+    <div id="measureElevWrap" class="elev-box hidden"></div>
     <div class="measure-actions">
       <button id="measureUndoBtn" class="btn-subtle btn-xs">撤销一点</button>
       <button id="measureClearBtn" class="btn-subtle btn-xs">清空</button>
@@ -314,12 +319,14 @@
     <div class="march-top">
       <div id="marchLegend" class="march-legend"></div>
       <div class="march-top-right">
+        <button id="marchElevToggle" class="btn-subtle btn-xs active" title="显示 / 隐藏行军主线 3D 实测海拔剖面图">海拔</button>
         <button id="marchExportBtn" class="btn-subtle btn-xs" title="导出当前推演 JSON 文件">↓ JSON</button>
         <button id="marchFrontlineToggle" class="btn-subtle btn-xs active" title="显示 / 隐藏阵营防线与驻防标识">防线</button>
         <button id="marchUnitsToggle" class="btn-subtle btn-xs active" title="显示 / 隐藏随军全战棋子">棋子</button>
         <button id="marchCloseBtn" class="icon-btn" title="清空路线并关闭推演条">✕</button>
       </div>
     </div>
+    <div id="marchElevWrap" class="elev-box hidden"></div>
     <div class="march-stage-row">
       <span id="marchDateBadge" class="march-date-badge hidden"></span>
       <div id="marchBeatText" class="march-beat"></div>
@@ -388,6 +395,6 @@
 
   <div id="toastBox" class="hidden"></div>
 
-  <script src="./map.js?v=0.4.3"></script>
+  <script src="./map.js?v=0.5.1"></script>
 </body>
 </html>
