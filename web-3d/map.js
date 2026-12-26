@@ -1812,6 +1812,13 @@ function searchAllPlaces(keyword) {
       if (anc.toLowerCase().includes(q) || mod.toLowerCase().includes(q)) {
         const exact = anc.toLowerCase() === q || shortAnc.toLowerCase() === q;
         const inEra = y <= -404 && y >= (pr.from ?? -770) && y <= (pr.to ?? -404);
+        const kindTag = pr.capital
+          ? (inEra ? '✓春秋国都' : '春秋国都')
+          : pr.kind === '诸侯'
+            ? (inEra ? '✓春秋诸侯' : '春秋诸侯')
+            : pr.kind === '战地'
+              ? (inEra ? '✓春秋战地' : '春秋战地')
+              : (inEra ? '✓春秋名邑' : '春秋名邑');
         pushItem(
           {
             name: anc,
@@ -1820,7 +1827,7 @@ function searchAllPlaces(keyword) {
             lat: f.geometry.coordinates[1],
             span: `${pr.from}..${pr.to}`,
             note: pr.remark || `春秋名邑 (${formatYear(pr.from)}–${formatYear(pr.to)})`,
-            tag: pr.capital ? (inEra ? '✓春秋国都' : '春秋国都') : (inEra ? '✓春秋名邑' : '春秋名邑')
+            tag: kindTag
           },
           exact ? (inEra ? 1 : 3) : (inEra ? 5 : 9)
         );
@@ -2151,10 +2158,42 @@ async function setHistoricalYear(rawYear) {
     const lakes = filterAncientLakesForYear(state.rawLakes, year);
     const corridors = filterCorridors(state.rawCorridors, year);
     const settlementSource = isChunqiu && state.chunqiuData ? state.chunqiuData.settlements : state.rawSettlements;
-    const settlements = filterSettlements(settlementSource, year);
-    const chgisFC = isChunqiu ? emptyFC() : filterChgisForYear(year);
+    const allFilteredSet = filterSettlements(settlementSource, year);
+    let settlements = allFilteredSet;
+    let chgisFC = isChunqiu ? emptyFC() : filterChgisForYear(year);
+    if (isChunqiu) {
+      // 春秋分级渲染：一二级国都/重镇进大城图标层（Z3.5+），三级中小诸侯/城邑/会盟战地进分级点层（Z5.2+ 自动浮现）
+      const majorFeats = [];
+      const minorFeats = [];
+      for (const f of allFilteredSet.features) {
+        const p = f.properties || {};
+        if ((p.tier || 2) <= 2) {
+          majorFeats.push(f);
+        } else {
+          const anc = p.ancient || '';
+          minorFeats.push({
+            type: 'Feature',
+            geometry: f.geometry,
+            properties: {
+              name: anc,
+              short: anc.split('（')[0],
+              type: p.kind || '城邑',
+              beg: p.from,
+              end: p.to,
+              modern: p.modern || '',
+              level: p.kind === '诸侯' ? 0 : 1,
+              change: p.remark || '',
+              plate: p.plate || '',
+              source: 'chunqiu'
+            }
+          });
+        }
+      }
+      settlements = { type: 'FeatureCollection', features: majorFeats };
+      chgisFC = { type: 'FeatureCollection', features: minorFeats };
+    }
     const { passes, sites } = filterLandmarksForYear(state.rawLandmarks, year);
-    state.currentSettlements = settlements.features;
+    state.currentSettlements = allFilteredSet.features;
     state.currentChgisCount = chgisFC.features.length;
 
     state.map.getSource('src-rivers').setData(rivers);
@@ -2169,7 +2208,7 @@ async function setHistoricalYear(rawYear) {
     const prefCount = snapData ? snapData.prefectures.features.length : 0;
     if (isChunqiu) {
       document.getElementById('layerStats').textContent =
-        `诸侯示意 ${pCount} · 春秋名邑 ${settlements.features.length}`;
+        `大城 ${settlements.features.length} · 诸侯城邑 ${chgisFC.features.length}`;
     } else if (isLitePhase) {
       const mtnCnt = (state.rawMtnRoads && state.rawMtnRoads.features && state.rawMtnRoads.features.length) || 26;
       const lmCnt = (state.rawLandmarks && state.rawLandmarks.features && state.rawLandmarks.features.length) || 20;
@@ -3467,27 +3506,30 @@ function initMap() {
             'circle-stroke-width': 1.8
           }
         },
-        // CHGIS V6 历代府/郡/州/卫/县（按行政级别分色标注：府郡天蓝 · 州军青碧 · 卫所金橙 · 县治柔白）
+        // CHGIS V6 历代府/郡/州/卫/县 + 春秋分级诸侯城邑（按级别分色标注：府郡天蓝 · 州军青碧 · 春秋诸侯明金 · 战地/卫所金橙 · 县邑柔白）
         {
           id: 'layer-chgis-dot',
           type: 'circle',
           source: 'src-chgis',
-          minzoom: 5.8,
+          minzoom: 5.2,
           paint: {
             'circle-radius': [
               'match',
               ['get', 'type'],
               ['府', '郡', '京'], 3.8,
+              '诸侯', 3.4,
               ['州', '军', '直隶州'], 3.2,
+              '战地', 3.0,
               ['卫', '都司', '千户所'], 2.8,
-              2.3
+              2.4
             ],
             'circle-color': [
               'match',
               ['get', 'type'],
               ['府', '郡', '京'], '#38bdf8',
+              '诸侯', '#fbbf24',
               ['州', '军', '直隶州'], '#34d399',
-              ['卫', '都司', '千户所'], '#fb923c',
+              ['卫', '都司', '千户所', '战地'], '#fb923c',
               '#fce7f3'
             ],
             'circle-stroke-color': '#0a0e14',
@@ -3499,14 +3541,14 @@ function initMap() {
           id: 'layer-chgis-label',
           type: 'symbol',
           source: 'src-chgis',
-          minzoom: 6.0,
+          minzoom: 5.5,
           layout: {
             'symbol-sort-key': [
               'match',
               ['get', 'type'],
               ['府', '郡', '京'], 1,
-              ['州', '军', '直隶州'], 2,
-              ['卫', '都司', '千户所'], 3,
+              ['州', '军', '直隶州', '诸侯'], 2,
+              ['卫', '都司', '千户所', '战地'], 3,
               4
             ],
             'text-field': ['case', ['in', ['get', 'type'], ['literal', ['府', '郡', '州', '卫']]], ['get', 'name'], ['get', 'short']],
@@ -3515,7 +3557,8 @@ function initMap() {
               'match',
               ['get', 'type'],
               ['府', '郡', '京'], 12.5,
-              ['州', '军', '直隶州'], 11.5,
+              ['州', '军', '直隶州', '诸侯'], 11.5,
+              '战地', 10.8,
               10.5
             ],
             'text-offset': [0, 0.72],
@@ -3527,15 +3570,38 @@ function initMap() {
               'match',
               ['get', 'type'],
               ['府', '郡', '京'], '#7dd3fc',
+              '诸侯', '#fde68a',
               ['州', '军', '直隶州'], '#6ee7b7',
-              ['卫', '都司', '千户所'], '#fdba74',
+              ['卫', '都司', '千户所', '战地'], '#fdba74',
               '#fce7f3'
             ],
             'text-halo-color': 'rgba(8, 12, 18, 0.94)',
             'text-halo-width': 1.5
           }
         },
-        // 历代大城与都城（仿 MapStage 古风城垣垛口图标 + 拉近显示古今对照名）
+        // 政权大字名称（置于历代大城层之前，确保国都图标优先显示不被国名撞没；春秋大字放大至 Z7.4 自动淡出）
+        {
+          id: 'layer-polity-label',
+          type: 'symbol',
+          source: 'src-polity-labels',
+          layout: {
+            'text-field': ['get', 'title'],
+            'text-font': ['Open Sans Bold'],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 4, 14, 7, 18],
+            'text-letter-spacing': 0.18
+          },
+          paint: {
+            'text-color': '#f8f2e4',
+            'text-halo-color': 'rgba(8, 12, 18, 0.94)',
+            'text-halo-width': 2.2,
+            'text-opacity': [
+              'interpolate', ['linear'], ['zoom'],
+              6.2, ['case', ['==', ['get', 'role'], 'chunqiu_sphere'], 0.92, 1.0],
+              7.4, ['case', ['==', ['get', 'role'], 'chunqiu_sphere'], 0.0, 1.0]
+            ]
+          }
+        },
+        // 历代大城与都城（仿 MapStage 古风城垣垛口图标 + 拉近显示古今对照名；排在政权大字之后以保证都城优先显示）
         {
           id: 'layer-settlement-label',
           type: 'symbol',
@@ -3622,23 +3688,6 @@ function initMap() {
             'text-color': '#fde68a',
             'text-halo-color': 'rgba(8, 12, 18, 0.9)',
             'text-halo-width': 1.3
-          }
-        },
-        // 政权大字名称
-        {
-          id: 'layer-polity-label',
-          type: 'symbol',
-          source: 'src-polity-labels',
-          layout: {
-            'text-field': ['get', 'title'],
-            'text-font': ['Open Sans Bold'],
-            'text-size': ['interpolate', ['linear'], ['zoom'], 4, 14, 7, 18],
-            'text-letter-spacing': 0.18
-          },
-          paint: {
-            'text-color': '#f8f2e4',
-            'text-halo-color': 'rgba(8, 12, 18, 0.94)',
-            'text-halo-width': 2.2
           }
         },
         // 历代战略雄关（最高显示优先级，Z5.2 起自动浮现且绝不被政权大字或县名吞掉）
@@ -3843,15 +3892,27 @@ function initMap() {
       const f = chgisHits[0];
       const p = f.properties;
       const [lon, lat] = f.geometry.coordinates;
-      const lvl = p.level === 0 ? 'CHGIS 府州郡治' : 'CHGIS 县治';
-      showDetailCard({
-        title: p.name,
-        badge: lvl,
-        sub: p.modern ? `今 ${p.modern}` : '',
-        lon,
-        lat,
-        note: `存续年代：${formatYear(p.beg)} – ${formatYear(p.end)}${p.change ? ' · 建置沿革：' + p.change : ''}`
-      });
+      if (p.source === 'chunqiu') {
+        const badgeMap = { 诸侯: '春秋诸侯国', 战地: '春秋会盟·战地', 城邑: '春秋名邑' };
+        showDetailCard({
+          title: p.name,
+          badge: badgeMap[p.type] || '春秋城邑',
+          sub: [p.modern ? `今 ${p.modern}` : '', p.plate || ''].filter(Boolean).join(' · '),
+          lon,
+          lat,
+          note: `存续：${formatYear(p.beg)} – ${formatYear(p.end)}${p.change ? ' · ' + p.change : ''}`
+        });
+      } else {
+        const lvl = p.level === 0 ? 'CHGIS 府州郡治' : 'CHGIS 县治';
+        showDetailCard({
+          title: p.name,
+          badge: lvl,
+          sub: p.modern ? `今 ${p.modern}` : '',
+          lon,
+          lat,
+          note: `存续年代：${formatYear(p.beg)} – ${formatYear(p.end)}${p.change ? ' · 建置沿革：' + p.change : ''}`
+        });
+      }
       return;
     }
 

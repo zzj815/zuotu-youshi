@@ -46,7 +46,7 @@ Reading physical editions of *Shiji* (`史记`) and *Zizhi Tongjian* (`资治通
 
 ## Highlights
 
-- **6 Historical Terrain Themes + Spring & Autumn to Modern Timeline (770 BCE – 1948 CE)**: Four zero-building relief themes (`Blue-Green`, `Natural`, `Parchment`, `Dark Ink`), plus `Shaded Relief Pro` and `Vintage Satellite`; ships with an original **4-phase Spring & Autumn point-settlement schematic atlas (57 verified capitals, cities & battlefields)** and an opt-in **5-era Ancient Yellow River / Ancient Ji & Yunmeng Marsh highlight layer** (off by default).
+- **6 Historical Terrain Themes + Spring & Autumn to Modern Timeline (770 BCE – 1948 CE)**: Four zero-building relief themes (`Blue-Green`, `Natural`, `Parchment`, `Dark Ink`), plus `Shaded Relief Pro` and `Vintage Satellite`; ships with an original **4-phase Spring & Autumn point-settlement schematic atlas (271 verified capitals, minor states, cities & battlefields)** and an opt-in **5-era Ancient Yellow River / Ancient Ji & Yunmeng Marsh highlight layer** (off by default).
 - **Paste-to-Replay (`Ctrl+V`) & Total-War-Style 2.5D Figurines**:
   - **8 Original Chinese Wargame Miniatures (63 KB total)**: Imperial palace capital, rammed-earth city gatehouse, stone mountain fortress pass, palisade military camp, mounted halberd general, light cavalry scout, shielded infantry, and multi-deck tower warship—auto-selected by settlement tier & unit type, auto-facing march direction, with dynamic faction banners that flip on capture;
   - **26 Corridors & A\* Ancient-Road Snapping**: Includes Silk Road, Tea-Horse Roads, Qinling/Shu/Taihang mountain passes, and Yangtze river lanes; active routes glow prominently while completed trails dim into the background;
