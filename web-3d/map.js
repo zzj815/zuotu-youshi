@@ -2155,23 +2155,29 @@ async function setHistoricalYear(rawYear) {
   if (state.map) {
     const riverSource = state.rawRivers || (state.chunqiuData && state.chunqiuData.ancientRiversFallback) || null;
     const rivers = filterAncientRiversForYear(riverSource, year);
-    const lakes = filterAncientLakesForYear(state.rawLakes, year);
-    const corridors = filterCorridors(state.rawCorridors, year);
+    const lakeSource = isChunqiu && state.chunqiuData && state.chunqiuData.ancientMarshes ? state.chunqiuData.ancientMarshes : state.rawLakes;
+    const lakes = filterAncientLakesForYear(lakeSource, year);
+    const corridorSource = isChunqiu && state.chunqiuData && state.chunqiuData.corridors ? state.chunqiuData.corridors : state.rawCorridors;
+    const corridors = filterCorridors(corridorSource, year);
     const settlementSource = isChunqiu && state.chunqiuData ? state.chunqiuData.settlements : state.rawSettlements;
     const allFilteredSet = filterSettlements(settlementSource, year);
     let settlements = allFilteredSet;
     let chgisFC = isChunqiu ? emptyFC() : filterChgisForYear(year);
+    let cqMinorFC = emptyFC();
+    let cqTribesFC = emptyFC();
     if (isChunqiu) {
-      // 春秋分级渲染：一二级国都/重镇进大城图标层（Z3.5+），三级中小诸侯/城邑/会盟战地进分级点层（Z5.2+ 自动浮现）
+      // 春秋四级渐进渲染：tier 1/2 国都重镇(Z3.5+) -> tier 3 中小诸侯与经典战地(Z5.0+) -> tier 4 细部名邑采邑(Z6.2+)
       const majorFeats = [];
-      const minorFeats = [];
+      const tier3Feats = [];
+      const tier4Feats = [];
       for (const f of allFilteredSet.features) {
         const p = f.properties || {};
-        if ((p.tier || 2) <= 2) {
+        const tier = p.tier || 2;
+        if (tier <= 2) {
           majorFeats.push(f);
         } else {
           const anc = p.ancient || '';
-          minorFeats.push({
+          const mapped = {
             type: 'Feature',
             geometry: f.geometry,
             properties: {
@@ -2186,21 +2192,29 @@ async function setHistoricalYear(rawYear) {
               plate: p.plate || '',
               source: 'chunqiu'
             }
-          });
+          };
+          if (tier === 3) tier3Feats.push(mapped);
+          else tier4Feats.push(mapped);
         }
       }
       settlements = { type: 'FeatureCollection', features: majorFeats };
-      chgisFC = { type: 'FeatureCollection', features: minorFeats };
+      chgisFC = { type: 'FeatureCollection', features: tier3Feats };
+      cqMinorFC = { type: 'FeatureCollection', features: tier4Feats };
+      if (state.chunqiuData && state.chunqiuData.tribes) {
+        cqTribesFC = filterCorridors(state.chunqiuData.tribes, year);
+      }
     }
     const { passes, sites } = filterLandmarksForYear(state.rawLandmarks, year);
     state.currentSettlements = allFilteredSet.features;
-    state.currentChgisCount = chgisFC.features.length;
+    state.currentChgisCount = chgisFC.features.length + cqMinorFC.features.length;
 
     state.map.getSource('src-rivers').setData(rivers);
     state.map.getSource('src-lakes').setData(lakes);
     state.map.getSource('src-corridors').setData(corridors);
     state.map.getSource('src-settlements').setData(settlements);
     state.map.getSource('src-chgis').setData(chgisFC);
+    if (state.map.getSource('src-chunqiu-minor')) state.map.getSource('src-chunqiu-minor').setData(cqMinorFC);
+    if (state.map.getSource('src-chunqiu-tribes')) state.map.getSource('src-chunqiu-tribes').setData(cqTribesFC);
     state.map.getSource('src-passes').setData(passes);
     state.map.getSource('src-sites').setData(sites);
 
@@ -2208,7 +2222,7 @@ async function setHistoricalYear(rawYear) {
     const prefCount = snapData ? snapData.prefectures.features.length : 0;
     if (isChunqiu) {
       document.getElementById('layerStats').textContent =
-        `大城 ${settlements.features.length} · 诸侯城邑 ${chgisFC.features.length}`;
+        `大城 ${settlements.features.length} · 诸侯战地 ${chgisFC.features.length} · 名邑 ${cqMinorFC.features.length}`;
     } else if (isLitePhase) {
       const mtnCnt = (state.rawMtnRoads && state.rawMtnRoads.features && state.rawMtnRoads.features.length) || 26;
       const lmCnt = (state.rawLandmarks && state.rawLandmarks.features && state.rawLandmarks.features.length) || 20;
@@ -2723,6 +2737,7 @@ function syncLayerVisibilities() {
   m.setLayoutProperty('layer-polity-line', 'visibility', polVis);
   if (m.getLayer('layer-polity-sphere-line')) m.setLayoutProperty('layer-polity-sphere-line', 'visibility', polVis);
   m.setLayoutProperty('layer-polity-label', 'visibility', polVis);
+  if (m.getLayer('layer-chunqiu-tribes')) m.setLayoutProperty('layer-chunqiu-tribes', 'visibility', polVis);
 
   const prefVis = vis('togglePrefecture');
   m.setLayoutProperty('layer-prefecture-line', 'visibility', prefVis);
@@ -2758,7 +2773,9 @@ function syncLayerVisibilities() {
   m.setLayoutProperty('layer-mtn-roads', 'visibility', roadsVis);
   m.setLayoutProperty('layer-mtn-roads-label', 'visibility', roadsVis);
 
-  m.setLayoutProperty('layer-corridors-line', 'visibility', vis('toggleCorridor'));
+  const corrVis = vis('toggleCorridor');
+  m.setLayoutProperty('layer-corridors-line', 'visibility', corrVis);
+  if (m.getLayer('layer-corridors-label')) m.setLayoutProperty('layer-corridors-label', 'visibility', corrVis);
 
   const setVis = vis('toggleSettlement');
   m.setLayoutProperty('layer-settlement-label', 'visibility', setVis);
@@ -2766,6 +2783,8 @@ function syncLayerVisibilities() {
   const chgisVis = vis('toggleChgis');
   m.setLayoutProperty('layer-chgis-dot', 'visibility', chgisVis);
   m.setLayoutProperty('layer-chgis-label', 'visibility', chgisVis);
+  if (m.getLayer('layer-chunqiu-minor-dot')) m.setLayoutProperty('layer-chunqiu-minor-dot', 'visibility', chgisVis);
+  if (m.getLayer('layer-chunqiu-minor-label')) m.setLayoutProperty('layer-chunqiu-minor-label', 'visibility', chgisVis);
 
   const lmVis = vis('toggleLandmarks');
   m.setLayoutProperty('layer-pass-symbol', 'visibility', lmVis);
@@ -2853,6 +2872,8 @@ function initMap() {
         'src-corridors': { type: 'geojson', data: emptyFC() },
         'src-settlements': { type: 'geojson', data: emptyFC() },
         'src-chgis': { type: 'geojson', data: emptyFC() },
+        'src-chunqiu-minor': { type: 'geojson', data: emptyFC() },
+        'src-chunqiu-tribes': { type: 'geojson', data: emptyFC() },
         'src-passes': { type: 'geojson', data: emptyFC() },
         'src-sites': { type: 'geojson', data: emptyFC() },
         'src-custom-zones': { type: 'geojson', data: emptyFC() },
@@ -3306,6 +3327,25 @@ function initMap() {
             'line-opacity': 0.88
           }
         },
+        {
+          id: 'layer-corridors-label',
+          type: 'symbol',
+          source: 'src-corridors',
+          minzoom: 5.5,
+          layout: {
+            'symbol-placement': 'line',
+            'symbol-spacing': 320,
+            'text-field': ['coalesce', ['get', 'title'], ['get', 'name']],
+            'text-font': ['Open Sans Semibold'],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 5.5, 10.5, 8.5, 12],
+            'text-max-angle': 35
+          },
+          paint: {
+            'text-color': ['match', ['get', 'kind'], 'canal', '#67e8f9', '#fde68a'],
+            'text-halo-color': 'rgba(18, 12, 6, 0.94)',
+            'text-halo-width': 1.6
+          }
+        },
         // 阵营势态控区（极淡半透底色，不遮挡 3D 山川）与阵营防线分界（锯齿/双轨防线，攻破后自动淡化虚化）
         {
           id: 'layer-custom-zones-fill',
@@ -3506,12 +3546,66 @@ function initMap() {
             'circle-stroke-width': 1.8
           }
         },
-        // CHGIS V6 历代府/郡/州/卫/县 + 春秋分级诸侯城邑（按级别分色标注：府郡天蓝 · 州军青碧 · 春秋诸侯明金 · 战地/卫所金橙 · 县邑柔白）
+        // 春秋细部名邑/王室采邑/关津（第4级渐进层：Z6.2+ 浮现圆点，Z6.4+ 展开地名，保证远看清爽、放大如精装图集）
+        {
+          id: 'layer-chunqiu-minor-dot',
+          type: 'circle',
+          source: 'src-chunqiu-minor',
+          minzoom: 6.2,
+          paint: {
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 6.2, 2.0, 9, 3.0],
+            'circle-color': '#f5e6d3',
+            'circle-stroke-color': '#0a0e14',
+            'circle-stroke-width': 0.9,
+            'circle-opacity': 0.88
+          }
+        },
+        {
+          id: 'layer-chunqiu-minor-label',
+          type: 'symbol',
+          source: 'src-chunqiu-minor',
+          minzoom: 6.4,
+          layout: {
+            'symbol-sort-key': 5,
+            'text-field': ['get', 'short'],
+            'text-font': ['Open Sans Regular'],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 6.4, 9.8, 9, 11.2],
+            'text-offset': [0, 0.65],
+            'text-anchor': 'top',
+            'text-padding': 2
+          },
+          paint: {
+            'text-color': '#f3e8d8',
+            'text-halo-color': 'rgba(8, 12, 18, 0.92)',
+            'text-halo-width': 1.4
+          }
+        },
+        // 春秋边疆与山间戎狄夷蛮古族标注（淡古铜字，Z4.0 起浮现、Z7.6 自动淡出不挡小邑）
+        {
+          id: 'layer-chunqiu-tribes',
+          type: 'symbol',
+          source: 'src-chunqiu-tribes',
+          minzoom: 4.0,
+          layout: {
+            'symbol-sort-key': 6,
+            'text-field': ['get', 'name'],
+            'text-font': ['Open Sans Semibold'],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 4.2, 11, 6.5, 13],
+            'text-letter-spacing': 0.22
+          },
+          paint: {
+            'text-color': '#d6b888',
+            'text-halo-color': 'rgba(18, 14, 10, 0.9)',
+            'text-halo-width': 1.8,
+            'text-opacity': ['interpolate', ['linear'], ['zoom'], 6.6, 0.86, 7.6, 0.0]
+          }
+        },
+        // CHGIS V6 历代府/郡/州/卫/县 + 春秋第3级诸侯与经典战地（按级别分色标注：府郡天蓝 · 州军青碧 · 春秋诸侯明金 · 战地/卫所金橙 · 县邑柔白）
         {
           id: 'layer-chgis-dot',
           type: 'circle',
           source: 'src-chgis',
-          minzoom: 5.2,
+          minzoom: 5.0,
           paint: {
             'circle-radius': [
               'match',
@@ -3776,6 +3870,29 @@ function initMap() {
 
   state.map = map;
 
+  // 地形 DEM 自动容错：若 Mapterhorn (Cloudflare R2) 网络超时或多次加载失败，自动无缝回退至 AWS Terrarium，避免黑屏
+  let mapterhornErrCount = 0;
+  let demFallbackDone = false;
+  map.on('error', (ev) => {
+    const msg = String((ev && ev.error && ev.error.message) || '');
+    const srcId = ev && ev.sourceId;
+    if (!demFallbackDone && (srcId === 'terrain-dem' || msg.includes('mapterhorn'))) {
+      mapterhornErrCount += 1;
+      if (mapterhornErrCount >= 4) {
+        demFallbackDone = true;
+        try {
+          const src = map.getSource('terrain-dem');
+          if (src && typeof src.setTiles === 'function') {
+            src.setTiles(TERRARIUM_FALLBACK_URLS);
+            showToast('主地形源连接较慢，已自动切换至备用地形源', 3200);
+          }
+        } catch (err) {
+          console.warn('DEM 备用源切换失败:', err);
+        }
+      }
+    }
+  });
+
   map.on('load', async () => {
     map.addImage('pass-icon', createPassIconData());
     map.addImage('capital-icon', createCityIconData(true));
@@ -3887,7 +4004,9 @@ function initMap() {
       return;
     }
 
-    const chgisHits = map.queryRenderedFeatures(e.point, { layers: ['layer-chgis-dot', 'layer-chgis-label'] });
+    const chgisHits = map.queryRenderedFeatures(e.point, {
+      layers: ['layer-chgis-dot', 'layer-chgis-label', 'layer-chunqiu-minor-dot', 'layer-chunqiu-minor-label']
+    });
     if (chgisHits.length) {
       const f = chgisHits[0];
       const p = f.properties;
@@ -3946,11 +4065,25 @@ function initMap() {
       return;
     }
 
-    const corrHits = map.queryRenderedFeatures(e.point, { layers: ['layer-corridors-line'] });
+    const tribeHits = map.queryRenderedFeatures(e.point, { layers: ['layer-chunqiu-tribes'] });
+    if (tribeHits.length) {
+      const p = tribeHits[0].properties;
+      showDetailCard({
+        title: (p.name || '春秋古族').replace(/\s+/g, ''),
+        badge: '春秋戎狄夷蛮',
+        sub: [p.plate || '', p.from !== undefined ? `${formatYear(p.from)} – ${formatYear(p.to)}` : ''].filter(Boolean).join(' · '),
+        lon: e.lngLat.lng,
+        lat: e.lngLat.lat,
+        note: p.remark || ''
+      });
+      return;
+    }
+
+    const corrHits = map.queryRenderedFeatures(e.point, { layers: ['layer-corridors-line', 'layer-corridors-label'] });
     if (corrHits.length) {
       const p = corrHits[0].properties;
       showDetailCard({
-        title: p.title || '历史工程/通道',
+        title: p.title || p.name || '历史工程/通道',
         badge: p.kind === 'wall' ? '长城' : p.kind === 'canal' ? '运河' : '交通廊道',
         sub: p.from !== undefined ? `${formatYear(p.from)} – ${formatYear(p.to)}` : '',
         lon: e.lngLat.lng,
@@ -3976,7 +4109,7 @@ function initMap() {
     }
   });
 
-  ['layer-pass-symbol', 'layer-site-dot', 'layer-site-label', 'layer-chgis-dot', 'layer-chgis-label', 'layer-settlement-label', 'layer-mtn-roads', 'layer-mtn-roads-label', 'layer-corridors-line'].forEach((lid) => {
+  ['layer-pass-symbol', 'layer-site-dot', 'layer-site-label', 'layer-chgis-dot', 'layer-chgis-label', 'layer-chunqiu-minor-dot', 'layer-chunqiu-minor-label', 'layer-chunqiu-tribes', 'layer-settlement-label', 'layer-mtn-roads', 'layer-mtn-roads-label', 'layer-corridors-line', 'layer-corridors-label'].forEach((lid) => {
     map.on('mouseenter', lid, () => {
       if (!state.draw.active && !state.measure.active) map.getCanvas().style.cursor = 'pointer';
     });
